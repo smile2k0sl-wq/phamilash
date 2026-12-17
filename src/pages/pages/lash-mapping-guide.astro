@@ -1,0 +1,88 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const MAPS = [
+  {
+    name: 'Open / Doll Eye Map',
+    bestFor: 'Almond, wide-set, or downward-angled eyes',
+    zones: 'Inner 8–9mm · Mid-Inner 10–11mm · Center Peak 12–13mm · Outer 10–9mm',
+    curls: 'C inner → CC center → C outer',
+    recommended: '/products/premade-volume-fans-short-stem-matte-black',
+  },
+  {
+    name: 'Squirrel / Fox Lift Map',
+    bestFor: 'Round, close-set, or slightly hooded eyes',
+    zones: 'Inner 8mm · Mid 10–11mm · Arch Peak 13mm (at outer iris) · Outer Taper 11–9mm',
+    curls: 'C inner → CC mid → D/L outer arch',
+    recommended: '/products/premade-volume-fans-pointy-base-matte-black',
+  },
+  {
+    name: 'Viral Anime / Wispy Map',
+    bestFor: 'Editorial clients wanting sharp peaks + airy base',
+    zones: '7–9 Closed Spikes (12–14mm) + 5D Cloud Filler Fans (9–11mm)',
+    curls: 'D/M spikes + C/CC cloud fans',
+    recommended: '/products/anime-wispy-spiked-lash-tray',
+  },
+];
+---
+
+<BaseLayout
+  title="Lash Mapping & Curl Guide | Phamilash"
+  description="Free professional eyelash extension mapping charts, curl comparison guide, and diameter safety reference."
+>
+  <section class="w-full border-b border-[var(--color-border)] bg-[var(--color-canvas-blush)] px-4 py-12 text-center sm:px-6 lg:px-10 xl:px-12">
+    <p class="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-brand-rose)] uppercase">
+      FREE STUDIO REFERENCE
+    </p>
+    <h1 class="mt-2 text-3xl font-semibold tracking-[0.08em] uppercase sm:text-4xl">
+      LASH MAPPING &amp; CURL GUIDE
+    </h1>
+    <p class="mx-auto mt-3 max-w-2xl text-sm font-light text-[var(--color-muted)]">
+      Quick-reference lash maps, curl profiles, and safe fan weight charts for working lash
+      artists.
+    </p>
+  </section>
+
+  <section class="w-full space-y-12 px-4 py-14 sm:px-6 lg:px-10 xl:px-12">
+    <div class="grid gap-6 md:grid-cols-3">
+      {MAPS.map((m) => (
+        <article class="flex flex-col rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)]">
+          <h2 class="text-base font-semibold tracking-[0.08em] uppercase">{m.name}</h2>
+          <p class="mt-2 text-xs font-light text-[var(--color-muted)]">
+            <strong class="font-semibold text-[var(--color-ink)]">Best for:</strong> {m.bestFor}
+          </p>
+          <p class="mt-3 text-xs font-light text-[var(--color-muted)]">
+            <strong class="font-semibold text-[var(--color-ink)]">Length Zones:</strong> {m.zones}
+          </p>
+          <p class="mt-2 flex-1 text-xs font-light text-[var(--color-muted)]">
+            <strong class="font-semibold text-[var(--color-ink)]">Curl Mix:</strong> {m.curls}
+          </p>
+          <a
+            href={m.recommended}
+            class="focal-btn mt-5 inline-block rounded-full border border-[var(--color-ink)] py-2.5 text-center text-[11px] font-semibold tracking-[0.12em] uppercase hover:border-[var(--color-brand-rose)] hover:bg-[var(--color-brand-rose)] hover:text-white"
+          >
+            Shop Recommended Tray
+          </a>
+        </article>
+      ))}
+    </div>
+
+    <div class="overflow-x-auto rounded-2xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-sm)]">
+      <table class="w-full text-left text-xs">
+        <thead class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]">
+          <tr>
+            <th class="px-4 py-3 font-semibold tracking-[0.1em] uppercase">Curl</th>
+            <th class="px-4 py-3 font-semibold tracking-[0.1em] uppercase">Lift Profile</th>
+            <th class="px-4 py-3 font-semibold tracking-[0.1em] uppercase">Ideal Natural Lash</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[var(--color-border)]">
+          <tr><td class="px-4 py-3 font-semibold">C Curl</td><td class="px-4 py-3">Soft natural everyday lift</td><td class="px-4 py-3 text-[var(--color-muted)]">Slightly upward or neutral lashes</td></tr>
+          <tr><td class="px-4 py-3 font-semibold">CC Curl</td><td class="px-4 py-3">Balanced universal studio curl</td><td class="px-4 py-3 text-[var(--color-muted)]">Most eye shapes &amp; universal volume sets</td></tr>
+          <tr><td class="px-4 py-3 font-semibold">D / DD Curl</td><td class="px-4 py-3">Dramatic open-eye glamour</td><td class="px-4 py-3 text-[var(--color-muted)]">Downward-angled or deep-set eyes</td></tr>
+          <tr><td class="px-4 py-3 font-semibold">L / M Curl</td><td class="px-4 py-3">Flat base + crisp vertical flick</td><td class="px-4 py-3 text-[var(--color-muted)]">Hooded lids, monolids &amp; Fox/Anime sets</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</BaseLayout>

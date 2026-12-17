@@ -1,0 +1,214 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { LEGAL_ENTITY } from '../../lib/data/legal';
+
+interface PolicyDoc {
+  slug: string;
+  title: string;
+  updated: string;
+  sections: Array<{ heading: string; body: string }>;
+}
+
+const ENTITY_BLOCK = `Operated by ${LEGAL_ENTITY.legalNameEn}. Business Tax ID / Household Business Code: ${LEGAL_ENTITY.taxId} · Registration Certificate No.: ${LEGAL_ENTITY.registrationNumber}, issued on ${LEGAL_ENTITY.issueDate} by the ${LEGAL_ENTITY.issuingAuthority}. Registered Address: ${LEGAL_ENTITY.addressEn}. Support Hotline / WhatsApp: ${LEGAL_ENTITY.hotlineInternational} · Email: ${LEGAL_ENTITY.supportEmail}.`;
+
+const POLICIES: Record<string, PolicyDoc> = {
+  'shipping-policy': {
+    slug: 'shipping-policy',
+    title: 'Shipping & Inspection Policy',
+    updated: 'December 2026',
+    sections: [
+      {
+        heading: '1. Dispatch & Fulfillment Origin',
+        body: `All in-stock lash trays, premade volume fans, and precision tweezers are quality-inspected and dispatched directly from our studio fulfillment hub in Ho Chi Minh City, Vietnam (${LEGAL_ENTITY.addressEn}) within 1–2 business days (Monday through Friday). Tracking numbers are emailed automatically upon carrier scan.`,
+      },
+      {
+        heading: '2. Regional Free Shipping Thresholds (USD)',
+        body: 'North America (US & Canada): Free standard tracked air shipping on orders $150+ USD (5–8 business days). Australia & New Zealand: Free on orders $165+ USD (5–9 business days). UK & Europe: Free on orders $175+ USD (6–10 business days). Rest of World: Free on orders $200+ USD (7–12 business days). Priority DHL / FedEx Express (3–5 business days) is available at checkout for all regions.',
+      },
+      {
+        heading: '3. Parcel Inspection Policy (Upon Delivery)',
+        body: 'Buyers are encouraged to inspect the outer parcel seal and record a brief unboxing video upon delivery. Please verify SKU labels (Dimension, Curl, Length, Thickness) before breaking the hygiene seal on individual lash trays. If the outer package arrives crushed or items are missing/incorrect, report within 7 days for immediate free replacement.',
+      },
+      {
+        heading: '4. Customs, Import Duties & International Taxes',
+        body: 'International shipments may be subject to local import duties, GST, or VAT according to destination country customs regulations. Unless expressly marked DDP at checkout, import duties and customs clearance fees remain the buyer’s responsibility.',
+      },
+      {
+        heading: '5. Merchant Information',
+        body: ENTITY_BLOCK,
+      },
+    ],
+  },
+  'refund-policy': {
+    slug: 'refund-policy',
+    title: 'Refund & Return Policy',
+    updated: 'December 2026',
+    sections: [
+      {
+        heading: '1. 30-Day Unopened Return Window',
+        body: 'Due to strict cosmetic hygiene standards for eye-area lash supplies, unused and factory-sealed lash trays, premade fan boxes, and tweezers may be returned within 30 calendar days of confirmed delivery. Opened trays or broken hygiene seals are not eligible for return.',
+      },
+      {
+        heading: '2. Damaged, Defective, or Incorrect Items',
+        body: `If any tray arrives damaged in transit or does not match your order confirmation, contact us within 7 days of delivery via our guided Contact page (/pages/questions) or email ${LEGAL_ENTITY.supportEmail} with clear photos and your Order Number. We will dispatch a complimentary replacement or issue a full refund at no cost to you.`,
+      },
+      {
+        heading: '3. USD Refund Processing',
+        body: 'Because all orders are billed in United States Dollars (USD), approved refunds are settled back to your original PayPal or Stripe card payment method in USD within 3–7 business days after inspection.',
+      },
+      {
+        heading: '4. Complaint & Dispute Resolution Mechanism',
+        body: `All warranty, return, and billing inquiries are logged with a dedicated support ticket and answered within 24–48 business hours (resolved within 3–7 business days). Reach us anytime at ${LEGAL_ENTITY.supportEmail} or Hotline/WhatsApp ${LEGAL_ENTITY.hotlineInternational}.`,
+      },
+      {
+        heading: '5. Return Address & Legal Entity',
+        body: ENTITY_BLOCK,
+      },
+    ],
+  },
+  'privacy-policy': {
+    slug: 'privacy-policy',
+    title: 'Privacy Policy',
+    updated: 'December 2026',
+    sections: [
+      {
+        heading: '1. Data Controller & Legal Entity',
+        body: `This Privacy Policy explains how ${LEGAL_ENTITY.brandName} collects, uses, and protects your personal information. ${ENTITY_BLOCK}`,
+      },
+      {
+        heading: '2. Information We Collect & Purpose of Use',
+        body: 'We collect only the information required to process and deliver your order: full name, studio name, shipping address, email address, phone number (for courier delivery), and order notes. Back-in-stock alerts and newsletter subscriptions are strictly opt-in. Data is retained only as long as necessary for fulfillment, warranty, and statutory accounting compliance.',
+      },
+      {
+        heading: '3. Parties With Access to Personal Data',
+        body: 'Your delivery information is shared strictly with contracted logistics carriers (DHL, FedEx, USPS, national postal partners) and PCI-DSS payment processors (PayPal, Stripe) solely to complete payment and deliver your parcel. We never sell or rent customer lists to third parties.',
+      },
+      {
+        heading: '4. Payment Security (Zero Card Storage)',
+        body: 'We never store raw credit card numbers or CVV codes on our servers. All online transactions are processed via PCI-DSS certified hosted providers (PayPal Checkout and Stripe Checkout) using encrypted HTTPS connections.',
+      },
+      {
+        heading: '5. Data Access, Correction & Deletion Rights',
+        body: `You may request access to, correction of, or deletion of your personal contact records at any time by emailing ${LEGAL_ENTITY.supportEmail} or calling ${LEGAL_ENTITY.hotlineInternational}.`,
+      },
+    ],
+  },
+  'terms-and-conditions': {
+    slug: 'terms-and-conditions',
+    title: 'Terms, Payment & Conditions',
+    updated: 'December 2026',
+    sections: [
+      {
+        heading: '1. Legal Entity & Business Registration',
+        body: `This international storefront (${LEGAL_ENTITY.brandName}) is owned and operated by ${LEGAL_ENTITY.legalNameEn}. ${ENTITY_BLOCK}`,
+      },
+      {
+        heading: '2. Ordering & Payment Methods',
+        body: 'Step 1: Select product variants (Dimension, Curl, Length, Finish) and add to cart. Step 2: Review USD pricing, tiered volume discounts, and shipping zone. Step 3: Enter delivery details and choose PayPal Checkout or Stripe (Visa, Mastercard, American Express, Apple Pay, Google Pay). Step 4: Receive instant email receipt and tracking upon dispatch.',
+      },
+      {
+        heading: '3. Professional Use & Product Safety',
+        body: 'Eyelash extension trays, heat-bonded premade volume fans, surgical stainless steel tweezers, and studio supplies sold on this website are designed for trained beauty professionals (except items explicitly marked for DIY home use). Buyers are responsible for safe application and patch testing.',
+      },
+      {
+        heading: '4. USD Base Pricing & Display Currency Estimates',
+        body: 'All product prices, salon tiered volume discounts, promo codes, and shipping fees are calculated authoritatively in USD. Multi-currency display values (CAD, AUD, GBP, EUR, VND, etc.) are estimates for browsing convenience; all transactions are charged and settled in USD.',
+      },
+      {
+        heading: '5. Order Verification, Stock & Dispute Resolution',
+        body: `Every checkout total and inventory level is verified server-side prior to order confirmation. Any complaints or order disputes are handled promptly within 3 business days via ${LEGAL_ENTITY.supportEmail} or ${LEGAL_ENTITY.hotlineInternational}.`,
+      },
+    ],
+  },
+};
+
+const { slug = '' } = Astro.params;
+const policy = POLICIES[slug];
+
+if (!policy) {
+  return new Response('Page not found', { status: 404 });
+}
+const policyList = Object.values(POLICIES);
+---
+
+<BaseLayout title={`${policy.title} | ${LEGAL_ENTITY.brandName}`}>
+  <section class="w-full border-b border-[var(--color-border)] bg-[var(--color-canvas-blush)] px-4 py-12 text-center sm:px-6 lg:px-10 xl:px-12">
+    <p class="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-brand-rose)] uppercase">
+      STORE POLICIES &amp; LEGAL COMPLIANCE · UPDATED {policy.updated}
+    </p>
+    <h1 class="mt-2 text-3xl font-semibold tracking-[0.08em] uppercase sm:text-4xl">
+      {policy.title}
+    </h1>
+  </section>
+
+  <!-- Full-Width 12-Column Policy Hub -->
+  <div class="w-full px-4 py-12 sm:px-6 lg:px-10 lg:py-16 xl:px-12">
+    <div class="grid gap-8 lg:grid-cols-12">
+      <!-- Left Sticky Policy Switcher + Verified Legal Entity Card -->
+      <aside class="space-y-5 lg:col-span-4 xl:col-span-3">
+        <div class="sticky top-32 space-y-5">
+          <nav
+            aria-label="Policy navigation"
+            class="rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-[var(--shadow-sm)]"
+          >
+            <div class="px-2 pb-2 text-[11px] font-semibold tracking-[0.14em] text-[var(--color-muted)] uppercase">
+              ALL POLICIES
+            </div>
+            <ul class="space-y-1">
+              {policyList.map((item) => (
+                <li>
+                  <a
+                    href={`/pages/${item.slug}`}
+                    class={`block rounded-xl px-3 py-2.5 text-xs font-medium transition ${
+                      item.slug === policy.slug
+                        ? 'bg-[var(--color-brand-rose)] text-white'
+                        : 'text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]'
+                    }`}
+                  >
+                    {item.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          <div class="rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas-blush)] p-5 text-xs leading-relaxed">
+            <div class="font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase">
+              REGISTERED MERCHANT
+            </div>
+            <p class="mt-2 font-semibold text-[var(--color-ink)]">{LEGAL_ENTITY.legalNameEn}</p>
+            <p class="mt-1 text-[var(--color-muted)]">
+              Tax ID: {LEGAL_ENTITY.taxId} · Reg. No.: {LEGAL_ENTITY.registrationNumber}
+            </p>
+            <p class="mt-1 text-[var(--color-muted)]">{LEGAL_ENTITY.addressEn}</p>
+            <p class="mt-2 text-[var(--color-muted)]">
+              Email:{' '}
+              <a href={`mailto:${LEGAL_ENTITY.supportEmail}`} class="text-[var(--color-ink)] underline">
+                {LEGAL_ENTITY.supportEmail}
+              </a>
+              <br />
+              Hotline:{' '}
+              <a href={`tel:${LEGAL_ENTITY.hotlineTel}`} class="text-[var(--color-ink)] underline">
+                {LEGAL_ENTITY.hotlineInternational}
+              </a>
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Policy Document -->
+      <article class="space-y-6 rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)] sm:p-10 lg:col-span-8 xl:col-span-9">
+        {policy.sections.map((sec) => (
+          <section class="border-b border-[var(--color-border)] pb-6 last:border-b-0 last:pb-0">
+            <h2 class="text-base font-semibold tracking-[0.06em] text-[var(--color-ink)] uppercase">
+              {sec.heading}
+            </h2>
+            <p class="mt-2.5 text-sm font-light leading-relaxed text-[var(--color-muted)]">
+              {sec.body}
+            </p>
+          </section>
+        ))}
+      </article>
+    </div>
+  </div>
+</BaseLayout>

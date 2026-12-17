@@ -1,0 +1,141 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { resolveCommerceRepository } from '../../../lib/repositories';
+import SmartProductCard from '../../../components/storefront/SmartProductCard';
+
+const { slug = '' } = Astro.params;
+const allPosts = await getCollection('blog');
+const post = allPosts.find((p) => p.id === slug);
+
+if (!post) {
+  return new Response('Article not found', { status: 404 });
+}
+
+const { Content } = await render(post);
+const otherPosts = allPosts.filter((p) => p.id !== post.id);
+const { repo } = await resolveCommerceRepository();
+const relatedProducts = await repo.getFeaturedProducts(2);
+---
+
+<BaseLayout
+  title={`${post.data.title} | Phamilash Blog`}
+  description={post.data.excerpt}
+>
+  <!-- Full-Width Editorial Header Band -->
+  <section class="w-full border-b border-[var(--color-border)] bg-[var(--color-canvas-blush)] px-4 py-10 sm:px-6 lg:px-10 lg:py-14 xl:px-12">
+    <nav class="flex items-center gap-2 text-[11px] font-light tracking-[0.1em] text-[var(--color-muted)] uppercase">
+      <a href="/" class="hover:text-[var(--color-ink)]">Home</a>
+      <span>/</span>
+      <a href="/blogs/news" class="hover:text-[var(--color-ink)]">Blog</a>
+      <span>/</span>
+      <span class="truncate font-medium text-[var(--color-brand-rose)]">{post.data.category}</span>
+    </nav>
+
+    <div class="mt-4 max-w-4xl">
+      <div class="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[11px] font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase shadow-xs">
+        {post.data.category} · {post.data.publishedAt} · {post.data.readTimeMinutes} min read
+      </div>
+      <h1 class="mt-4 text-3xl font-semibold leading-tight tracking-[0.04em] text-[var(--color-ink)] uppercase sm:text-4xl lg:text-5xl">
+        {post.data.title}
+      </h1>
+      <p class="mt-3 text-sm font-light text-[var(--color-muted)]">
+        By <strong class="font-medium text-[var(--color-ink)]">{post.data.author}</strong> · Phamilash International Lash Education
+      </p>
+    </div>
+  </section>
+
+  <!-- Full-Width 12-Column Editorial Layout (Main Article + Sticky Shoppable Sidebar) -->
+  <div class="w-full px-4 py-10 sm:px-6 lg:px-10 lg:py-14 xl:px-12">
+    <div class="grid gap-10 lg:grid-cols-12">
+      <!-- Main Article Content (8 Columns) -->
+      <article class="lg:col-span-8">
+        <div class="flex aspect-[16/9] items-center justify-center rounded-3xl border border-[var(--color-border)] bg-[var(--color-media-frame)] text-xs tracking-[0.14em] text-[var(--color-muted)] uppercase">
+          Article Hero Image Slot · {post.data.category}
+        </div>
+
+        <div class="mt-8 rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)] sm:p-10">
+          <div class="space-y-5 text-[15px] font-light leading-relaxed text-[var(--color-ink)] [&_blockquote]:rounded-2xl [&_blockquote]:border-l-4 [&_blockquote]:border-[var(--color-brand-rose)] [&_blockquote]:bg-[var(--color-canvas-blush)] [&_blockquote]:p-5 [&_blockquote]:text-sm [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-[0.05em] [&_h2]:uppercase [&_h3]:mt-6 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:uppercase [&_li]:ml-5 [&_li]:list-disc [&_strong]:font-semibold">
+            <Content />
+          </div>
+        </div>
+
+        <!-- Bottom CTA Card -->
+        <div class="mt-8 rounded-3xl border border-[var(--color-border)] bg-gradient-to-r from-[var(--color-canvas-blush)] via-white to-[var(--color-surface-alt)] p-7 text-center sm:flex sm:items-center sm:justify-between sm:text-left">
+          <div>
+            <div class="text-xs font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase">
+              READY TO UPGRADE YOUR STUDIO TRAYS?
+            </div>
+            <p class="mt-1.5 text-sm font-light text-[var(--color-muted)]">
+              Explore heat-bonded premade volume fans in Short Stem, Long Stem, and Pointy Base.
+            </p>
+          </div>
+          <a
+            href="/collections/premade-volume-fans"
+            class="focal-btn mt-4 inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-7 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)] sm:mt-0"
+          >
+            Shop Premade Fans
+          </a>
+        </div>
+      </article>
+
+      <!-- Right Sticky Sidebar (4 Columns: Shoppable Products + Quick Links) -->
+      <aside class="space-y-6 lg:col-span-4">
+        <div class="sticky top-32 space-y-6">
+          <div class="rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)]">
+            <p class="text-[11px] font-semibold tracking-[0.16em] text-[var(--color-brand-rose)] uppercase">
+              FEATURED IN THIS GUIDE
+            </p>
+            <h2 class="mt-1 text-base font-semibold tracking-[0.06em] text-[var(--color-ink)] uppercase">
+              SHOP STUDIO SUPPLIES
+            </h2>
+            <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-1 xl:grid-cols-2">
+              {relatedProducts.map((product) => (
+                <SmartProductCard client:visible product={product} />
+              ))}
+            </div>
+          </div>
+
+          <div class="rounded-3xl border border-[var(--color-border)] bg-[var(--color-canvas-blush)] p-6">
+            <div class="text-[11px] font-semibold tracking-[0.16em] text-[var(--color-brand-rose)] uppercase">
+              SALON BULK SAVINGS
+            </div>
+            <p class="mt-2 text-xs font-light leading-relaxed text-[var(--color-muted)]">
+              Mix &amp; match any lash trays to unlock automatic discounts in your cart:
+              <strong class="font-semibold text-[var(--color-ink)]"> 3+ Save 5% · 6+ Save 10% · 12+ Save 15%</strong>.
+            </p>
+            <a
+              href="/pages/lash-mapping-guide"
+              class="focal-btn mt-4 inline-flex h-10 w-full items-center justify-center rounded-full border border-[var(--color-ink)] bg-white text-[11px] font-semibold tracking-[0.12em] text-[var(--color-ink)] uppercase hover:bg-[var(--color-ink)] hover:text-white"
+            >
+              View Full Mapping Chart
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Full-Width More From The Blog -->
+  {otherPosts.length > 0 && (
+    <section class="w-full border-t border-[var(--color-border)] bg-[var(--color-surface-alt)] px-4 py-14 sm:px-6 lg:px-10 xl:px-12">
+      <h2 class="text-center text-lg font-semibold tracking-[0.1em] uppercase">
+        More From The Blog
+      </h2>
+      <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {otherPosts.map((p) => (
+          <a
+            href={`/blogs/news/${p.id}`}
+            class="focal-btn rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)] transition hover:border-[var(--color-brand-rose)] hover:shadow-[var(--shadow-md)]"
+          >
+            <div class="text-[11px] font-semibold tracking-[0.12em] text-[var(--color-brand-rose)] uppercase">
+              {p.data.category} · {p.data.readTimeMinutes} min read
+            </div>
+            <div class="mt-2 text-base font-semibold uppercase">{p.data.title}</div>
+            <p class="mt-2 text-xs font-light leading-relaxed text-[var(--color-muted)]">{p.data.excerpt}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+</BaseLayout>

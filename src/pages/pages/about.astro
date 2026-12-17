@@ -1,0 +1,65 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { LEGAL_ENTITY } from '../../lib/data/legal';
+---
+
+<BaseLayout
+  title="About Phamilash | Global Eyelash Extension Supplies"
+  description="Crafted for working lash artists worldwide — direct factory quality, true-to-chart curls, and heat-bonded premade volume fans."
+>
+  <section class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] py-12 text-center">
+    <div class="mx-auto max-w-3xl px-4">
+      <p class="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-brand-rose-deep)] uppercase">
+        OUR STORY
+      </p>
+      <h1 class="mt-2 text-3xl font-semibold tracking-[0.1em] uppercase sm:text-4xl">
+        BUILT FOR MODERN LASH ARTISTS
+      </h1>
+    </div>
+  </section>
+
+  <section class="w-full px-4 py-14 sm:px-6 lg:px-10 xl:px-12">
+    <div class="grid gap-10 lg:grid-cols-12 lg:items-center">
+      <div class="flex aspect-[4/3] items-center justify-center rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface-media)] text-xs tracking-[0.14em] text-[var(--color-muted)] uppercase lg:col-span-5">
+        Studio Craftsmanship Image Slot
+      </div>
+      <div class="space-y-4 text-sm font-light leading-relaxed text-[var(--color-muted)] lg:col-span-7">
+        <h2 class="text-xl font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase">
+          DIRECT QUALITY. ZERO MIDDLEMAN MARKUP.
+        </h2>
+        <p>
+          Phamilash connects lash studios in the United States, Canada, Australia, the UK, and
+          Europe directly with precision-inspected Korean PBT lash fibers, double heat-bonded
+          premade volume fans, and hand-calibrated surgical steel tweezers.
+        </p>
+        <p>
+          Every tray goes through multi-point curl bake verification and fan-symmetry checks so
+          your studio achieves repeatable retention and faster appointment times on every booking.
+        </p>
+
+        <div class="border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-5 text-xs leading-relaxed">
+          <p class="font-semibold tracking-[0.14em] text-[var(--color-ink)] uppercase">
+            REGISTERED OPERATING ENTITY
+          </p>
+          <p class="mt-2 font-medium text-[var(--color-ink)]">{LEGAL_ENTITY.legalNameEn}</p>
+          <p class="mt-1">
+            Tax ID: {LEGAL_ENTITY.taxId} · Business Registration No.: {LEGAL_ENTITY.registrationNumber}
+          </p>
+          <p class="mt-1">{LEGAL_ENTITY.addressEn}</p>
+          <p class="mt-1">
+            Support: <a href={`mailto:${LEGAL_ENTITY.supportEmail}`} class="underline hover:text-[var(--color-brand-rose)]">{LEGAL_ENTITY.supportEmail}</a> · Hotline: <a href={`tel:${LEGAL_ENTITY.hotlineTel}`} class="underline hover:text-[var(--color-brand-rose)]">{LEGAL_ENTITY.hotlineInternational}</a>
+          </p>
+        </div>
+
+        <div class="pt-2">
+          <a
+            href="/collections/all"
+            class="focal-btn inline-flex h-12 items-center justify-center bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[var(--color-brand-rose-deep)]"
+          >
+            Shop All Supplies
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

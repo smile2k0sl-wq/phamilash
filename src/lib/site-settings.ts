@@ -1,0 +1,78 @@
+import type { FeatureFlags } from './feature-flags';
+import type { ShippingZoneConfig, ShippingZoneId } from './types';
+
+export interface HeroSlideSetting {
+  id: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  ctaHref: string;
+  secondaryLabel?: string;
+  secondaryHref?: string;
+  imageUrl?: string;
+}
+
+export interface BrandThemeSetting {
+  brandName: string;
+  announcementPrefix: string;
+  chromeBg: string;
+  announcementBg: string;
+  btnPrimaryBg: string;
+  saleAccent: string;
+  borderRadiusPx: number;
+}
+
+export interface StoreSiteSettings {
+  featureFlags: FeatureFlags;
+  brand: BrandThemeSetting;
+  shippingZones: Record<ShippingZoneId, ShippingZoneConfig>;
+  heroSlides: HeroSlideSetting[];
+}
+
+export const DEFAULT_BRAND_THEME: BrandThemeSetting = {
+  brandName: 'PHAMILASH',
+  announcementPrefix: 'Worldwide Express Available',
+  chromeBg: '#22201f',
+  announcementBg: '#9e4861',
+  btnPrimaryBg: '#b05772',
+  saleAccent: '#b05772',
+  borderRadiusPx: 10,
+};
+
+export const DEFAULT_HERO_SLIDES: HeroSlideSetting[] = [
+  {
+    id: 'slide-premade',
+    eyebrow: 'PRO STUDIO ESSENTIALS · WORLDWIDE EXPRESS',
+    title: 'HEAT-BONDED PREMADE VOLUME FANS',
+    subtitle:
+      '1,000 featherlight loose fans per box in Short Stem, Long Stem & Pointy Base. Cut set times in half without sacrificing retention.',
+    ctaLabel: 'SHOP PREMADE FANS',
+    ctaHref: '/collections/premade-volume-fans',
+    secondaryLabel: 'SHOP ALL SUPPLIES',
+    secondaryHref: '/collections/all',
+    imageUrl: '',
+  },
+  {
+    id: 'slide-bnpl',
+    eyebrow: 'NOW OFFERING INTEREST-FREE INSTALLMENTS & SALON TIERS',
+    title: 'BUY NOW, PAY LATER · SAVE UP TO 15%',
+    subtitle:
+      'Stock your lash studio effortlessly. Unlock Buy 3+ Save 5%, Buy 6+ Save 10%, and Salon Pack 12+ Save 15% automatically in your cart.',
+    ctaLabel: 'SHOP BEST SELLERS',
+    ctaHref: '/collections/sale',
+    secondaryLabel: 'WHOLESALE PROGRAM',
+    secondaryHref: '/pages/wholesale',
+    imageUrl: '',
+  },
+  {
+    id: 'slide-mapping',
+    eyebrow: 'FREE LASH ARTIST EDUCATION',
+    title: 'MASTER ANIME & WISPY LASH MAPPING',
+    subtitle:
+      'Explore step-by-step curl mixing blueprints, stem selection charts, and diameter safety guides built for working lash artists.',
+    ctaLabel: 'EXPLORE MAPPING GUIDES',
+    ctaHref: '/pages/lash-mapping-guide',
+    imageUrl: '',
+  },
+];

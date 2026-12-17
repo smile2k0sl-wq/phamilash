@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CollectionBrowser from '../../components/islands/CollectionBrowser';
+import { resolveCommerceRepository } from '../../lib/repositories';
+import { parseCollectionFilterParams } from '../../lib/utils/collection-filters';
+
+const { slug = 'all' } = Astro.params;
+const { repo } = await resolveCommerceRepository();
+
+const [allCategories, allCatalogProducts, collectionData] = await Promise.all([
+  repo.getCategories(),
+  repo.getProducts(),
+  repo.getProductsByCollection(slug),
+]);
+
+if (!collectionData.category) {
+  return new Response('Collection not found', { status: 404 });
+}
+
+const initialFilters = parseCollectionFilterParams(Astro.url.searchParams);
+
+const siblingCounts: Record<string, number> = {};
+for (const p of allCatalogProducts) {
+  if (p.siblingGroupId) {
+    siblingCounts[p.siblingGroupId] = (siblingCounts[p.siblingGroupId] ?? 0) + 1;
+  }
+}
+
+const { category, products, availableFacets } = collectionData;
+---
+
+<BaseLayout
+  title={`${category.name} | Phamilash`}
+  description={category.description}
+>
+  <!-- Collection Header Banner -->
+  <section class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]">
+    <div class="mx-auto max-w-[var(--container-max)] px-4 py-10 text-center sm:px-6 lg:px-8">
+      <nav
+        aria-label="Breadcrumb"
+        class="flex items-center justify-center gap-2 text-[11px] font-light tracking-[0.1em] text-[var(--color-muted)] uppercase"
+      >
+        <a href="/" class="hover:text-[var(--color-ink)]">Home</a>
+        <span>/</span>
+        <span class="font-medium text-[var(--color-ink)]">{category.name}</span>
+      </nav>
+
+      <h1 class="mt-3 text-3xl font-semibold tracking-[0.1em] text-[var(--color-ink)] uppercase sm:text-4xl">
+        {category.name}
+      </h1>
+      <p class="mx-auto mt-3 max-w-2xl text-sm font-light leading-relaxed text-[var(--color-muted)]">
+        {category.description}
+      </p>
+
+      <!-- Quick Collection Switcher Pills -->
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
+        {allCategories.slice(0, 10).map((cat) => (
+          <a
+            href={`/collections/${cat.slug}`}
+            class={`border px-3 py-1.5 text-[11px] font-medium tracking-[0.1em] uppercase transition ${
+              cat.slug === category.slug
+                ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
+                : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
+            }`}
+          >
+            {cat.name}
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <CollectionBrowser
+    client:load
+    collectionSlug={category.slug}
+    allProducts={products}
+    initialFilters={initialFilters}
+    availableFacets={availableFacets}
+    siblingCounts={siblingCounts}
+  />
+</BaseLayout>

@@ -1,0 +1,67 @@
+/// <reference types="@cloudflare/workers-types" />
+
+export interface CloudflareWorkerEnv {
+  DATA_SOURCE?: string;
+  SITE_NAME?: string;
+  PUBLIC_SITE_URL?: string;
+  DB?: D1Database;
+  MEDIA_BUCKET?: R2Bucket;
+  // Phase 3 Payment & Email secrets (local via .dev.vars, prod via `wrangler secret put`)
+  PAYPAL_CLIENT_ID?: string;
+  PAYPAL_CLIENT_SECRET?: string;
+  PAYPAL_WEBHOOK_ID?: string;
+  PAYPAL_ENV?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  RESEND_API_KEY?: string;
+  RESEND_FROM_EMAIL?: string;
+}
+
+/**
+ * Safely resolves Cloudflare Worker bindings (DB, MEDIA_BUCKET, vars & secrets)
+ * in both Cloudflare Workers / Miniflare dev and Node unit-test environments.
+ */
+export async function getWorkerEnv(): Promise<CloudflareWorkerEnv> {
+  try {
+    const mod = await import('cloudflare:workers');
+    const cfEnv = (mod.env ?? {}) as CloudflareWorkerEnv;
+    // Also merge process.env fallbacks during local dev if .dev.vars isn't used
+    if (typeof process !== 'undefined' && process.env) {
+      return {
+        ...cfEnv,
+        PAYPAL_CLIENT_ID: cfEnv.PAYPAL_CLIENT_ID ?? process.env.PAYPAL_CLIENT_ID,
+        PAYPAL_CLIENT_SECRET:
+          cfEnv.PAYPAL_CLIENT_SECRET ?? process.env.PAYPAL_CLIENT_SECRET,
+        PAYPAL_WEBHOOK_ID:
+          cfEnv.PAYPAL_WEBHOOK_ID ?? process.env.PAYPAL_WEBHOOK_ID,
+        PAYPAL_ENV: cfEnv.PAYPAL_ENV ?? process.env.PAYPAL_ENV ?? 'sandbox',
+        STRIPE_SECRET_KEY:
+          cfEnv.STRIPE_SECRET_KEY ?? process.env.STRIPE_SECRET_KEY,
+        STRIPE_WEBHOOK_SECRET:
+          cfEnv.STRIPE_WEBHOOK_SECRET ?? process.env.STRIPE_WEBHOOK_SECRET,
+        RESEND_API_KEY: cfEnv.RESEND_API_KEY ?? process.env.RESEND_API_KEY,
+        RESEND_FROM_EMAIL:
+          cfEnv.RESEND_FROM_EMAIL ??
+          process.env.RESEND_FROM_EMAIL ??
+          'Phamilash Orders <orders@phamilash.com>',
+      };
+    }
+    return cfEnv;
+  } catch {
+    const pEnv = typeof process !== 'undefined' ? process.env : {};
+    return {
+      DATA_SOURCE: pEnv.DATA_SOURCE ?? 'mock',
+      SITE_NAME: 'Phamilash',
+      PUBLIC_SITE_URL: pEnv.PUBLIC_SITE_URL ?? 'http://127.0.0.1:4321',
+      PAYPAL_CLIENT_ID: pEnv.PAYPAL_CLIENT_ID,
+      PAYPAL_CLIENT_SECRET: pEnv.PAYPAL_CLIENT_SECRET,
+      PAYPAL_WEBHOOK_ID: pEnv.PAYPAL_WEBHOOK_ID,
+      PAYPAL_ENV: pEnv.PAYPAL_ENV ?? 'sandbox',
+      STRIPE_SECRET_KEY: pEnv.STRIPE_SECRET_KEY,
+      STRIPE_WEBHOOK_SECRET: pEnv.STRIPE_WEBHOOK_SECRET,
+      RESEND_API_KEY: pEnv.RESEND_API_KEY,
+      RESEND_FROM_EMAIL:
+        pEnv.RESEND_FROM_EMAIL ?? 'Phamilash Orders <orders@phamilash.com>',
+    };
+  }
+}

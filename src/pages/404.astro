@@ -1,0 +1,129 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { resolveCommerceRepository } from '../lib/repositories';
+import SmartProductCard from '../components/storefront/SmartProductCard';
+
+const { repo } = await resolveCommerceRepository();
+const featured = await repo.getFeaturedProducts(4);
+
+const QUICK_LINKS = [
+  {
+    title: 'Premade Volume Fans',
+    sub: 'Short Stem · Long Stem · Pointy Base',
+    href: '/collections/premade-volume-fans',
+  },
+  {
+    title: 'Classic & Flat Lashes',
+    sub: 'Cashmere Matte 0.10 – 0.20mm Trays',
+    href: '/collections/classic',
+  },
+  {
+    title: 'Precision Tweezers',
+    sub: 'Hand-Calibrated Diamond Fiber-Tip',
+    href: '/collections/tweezers',
+  },
+  {
+    title: 'Wholesale & Studio Sale',
+    sub: 'Save up to 25% on Bulk Restocks',
+    href: '/collections/sale',
+  },
+];
+---
+
+<BaseLayout
+  title="Page Not Found (404) | Phamilash Global"
+  description="The page you requested could not be found. Browse our professional premade lash fans, tweezers, and salon supplies."
+>
+  <section class="relative w-full overflow-hidden border-b border-[var(--color-border)] bg-gradient-to-br from-[var(--color-canvas-blush)] via-[#fffafa] to-[var(--color-bg)] px-4 py-16 sm:px-6 lg:px-10 lg:py-24 xl:px-12">
+    <div class="grid w-full items-center gap-10 lg:grid-cols-12">
+      <!-- Left: Editorial 404 Message + Instant Recovery Actions -->
+      <div class="text-center lg:col-span-6 lg:text-left">
+        <span class="inline-flex items-center gap-2 rounded-full border border-[var(--color-border-strong)] bg-white px-3.5 py-1 text-[11px] font-semibold tracking-[0.18em] text-[var(--color-brand-rose)] uppercase shadow-xs">
+          ERROR 404 · PAGE NOT FOUND
+        </span>
+        <h1 class="mt-4 text-5xl font-semibold tracking-[0.06em] text-[var(--color-ink)] uppercase sm:text-6xl lg:text-7xl">
+          LASH LINE <span class="text-[var(--color-brand-rose)]">MISPLACED</span>
+        </h1>
+        <p class="mt-4 max-w-xl text-sm font-light leading-relaxed text-[var(--color-muted)] sm:text-base lg:mx-0">
+          The lash tray, mapping guide, or link you followed may have moved or sold out. Press{' '}
+          <kbd class="rounded-md border border-[var(--color-border-strong)] bg-white px-2 py-0.5 font-mono text-xs text-[var(--color-ink)]">
+            Ctrl+K
+          </kbd>{' '}
+          (or{' '}
+          <kbd class="rounded-md border border-[var(--color-border-strong)] bg-white px-2 py-0.5 font-mono text-xs text-[var(--color-ink)]">
+            /
+          </kbd>
+          ) to search instantly, or jump back into our studio favorites below.
+        </p>
+
+        <div class="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
+          <a
+            href="/"
+            class="focal-btn inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.14em] text-white uppercase shadow-md hover:bg-[var(--color-brand-rose-hover)]"
+          >
+            Back to Home
+          </a>
+          <a
+            href="/collections/all"
+            class="focal-btn inline-flex h-12 items-center justify-center rounded-full border border-[var(--color-ink)] bg-white px-8 text-xs font-semibold tracking-[0.14em] text-[var(--color-ink)] uppercase hover:bg-[var(--color-ink)] hover:text-white"
+          >
+            Shop All Supplies
+          </a>
+          <a
+            href="/pages/questions"
+            class="focal-btn inline-flex h-12 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-white px-7 text-xs font-semibold tracking-[0.14em] text-[var(--color-muted)] uppercase hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
+          >
+            Lash Artist Support
+          </a>
+        </div>
+      </div>
+
+      <!-- Right: 4 Quick Category Recovery Cards (Full-Width Balanced) -->
+      <div class="grid gap-4 sm:grid-cols-2 lg:col-span-6">
+        {QUICK_LINKS.map((item, idx) => (
+          <a
+            href={item.href}
+            class="focal-btn group flex flex-col justify-between rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)] transition hover:border-[var(--color-brand-rose)] hover:shadow-[var(--shadow-md)]"
+          >
+            <div class="text-[11px] font-semibold tracking-[0.16em] text-[var(--color-brand-rose)] uppercase">
+              0{idx + 1} · QUICK JUMP
+            </div>
+            <div class="mt-4">
+              <div class="text-base font-semibold tracking-[0.04em] text-[var(--color-ink)] uppercase group-hover:text-[var(--color-brand-rose)]">
+                {item.title}
+              </div>
+              <div class="mt-1 text-xs font-light text-[var(--color-muted)]">{item.sub}</div>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- Full-Width Recommended Bestsellers so 404 visitors convert seamlessly -->
+  {featured.length > 0 && (
+    <section class="w-full bg-white px-4 py-14 sm:px-6 lg:px-10 xl:px-12">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-brand-rose)] uppercase">
+            STUDIO BEST SELLERS
+          </p>
+          <h2 class="mt-1 text-xl font-semibold tracking-[0.06em] text-[var(--color-ink)] uppercase sm:text-2xl">
+            POPULAR LASH SUPPLIES
+          </h2>
+        </div>
+        <a
+          href="/collections/all"
+          class="focal-link text-xs font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase"
+        >
+          View All Products
+        </a>
+      </div>
+      <div class="mt-7 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+        {featured.map((product) => (
+          <SmartProductCard client:visible product={product} />
+        ))}
+      </div>
+    </section>
+  )}
+</BaseLayout>

@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ContactFlow from '../../components/islands/ContactFlow';
+import { LEGAL_ENTITY } from '../../lib/data/legal';
+---
+
+<BaseLayout
+  title="Contact Us & Guided Support | Phamilash"
+  description="Start a guided support inquiry for order status, wholesale salon quotes, or lash product recommendations."
+>
+  <section class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] py-12 text-center">
+    <div class="mx-auto w-full px-4 sm:px-6 lg:px-10">
+      <h1 class="text-3xl font-semibold tracking-[0.1em] uppercase sm:text-4xl">
+        CONTACT US
+      </h1>
+      <p class="mx-auto mt-3 max-w-2xl text-sm font-light text-[var(--color-muted)]">
+        Monday – Friday · 9:00 AM – 6:00 PM · Fast response for global lash artists &amp; salons.
+      </p>
+      <p class="mx-auto mt-2 max-w-2xl text-xs text-[var(--color-muted)]">
+        Email: <a href={`mailto:${LEGAL_ENTITY.supportEmail}`} class="underline hover:text-[var(--color-brand-rose)]">{LEGAL_ENTITY.supportEmail}</a> · International Hotline / WhatsApp / Zalo: <a href={`tel:${LEGAL_ENTITY.hotlineTel}`} class="underline hover:text-[var(--color-brand-rose)]">{LEGAL_ENTITY.hotlineInternational}</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="mx-auto w-full px-4 py-14 sm:px-6 lg:px-10">
+    <ContactFlow client:load />
+  </section>
+</BaseLayout>

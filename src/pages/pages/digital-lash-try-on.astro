@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import DigitalTryOnClient from '../../components/islands/DigitalTryOnClient';
+---
+
+<BaseLayout
+  title="Digital Lash Try-On Simulator | Phamilash"
+  description="Preview Classic, Hybrid, Fluffy Volume, and Anime Wispy lash styles across different eye shapes."
+>
+  <section class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] py-12 text-center">
+    <div class="mx-auto max-w-[var(--container-max)] px-4 sm:px-6 lg:px-8">
+      <p class="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-muted)] uppercase">
+        LIGHTWEIGHT INTERACTIVE PREVIEW · TOGGLEABLE FEATURE
+      </p>
+      <h1 class="mt-2 text-3xl font-semibold tracking-[0.1em] uppercase sm:text-4xl">
+        DIGITAL LASH TRY-ON
+      </h1>
+      <p class="mx-auto mt-3 max-w-xl text-sm font-light text-[var(--color-muted)]">
+        Match your client’s eye shape with Classic, Hybrid, Volume, or Anime Wispy lash maps—zero
+        camera downloads or heavy AR scripts required.
+      </p>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-[var(--container-max)] px-4 py-14 sm:px-6 lg:px-8">
+    <DigitalTryOnClient client:load />
+  </section>
+</BaseLayout>

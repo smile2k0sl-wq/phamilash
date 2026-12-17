@@ -1,0 +1,132 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SmartProductCard from '../components/storefront/SmartProductCard';
+import { resolveCommerceRepository } from '../lib/repositories';
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const { repo } = await resolveCommerceRepository();
+const [results, allProducts] = await Promise.all([
+  repo.searchStorefront(q),
+  repo.getProducts(),
+]);
+
+const siblingCounts: Record<string, number> = {};
+for (const p of allProducts) {
+  if (p.siblingGroupId) {
+    siblingCounts[p.siblingGroupId] = (siblingCounts[p.siblingGroupId] ?? 0) + 1;
+  }
+}
+---
+
+<BaseLayout title={q ? `Search: ${q} | Phamilash` : 'Search | Phamilash'}>
+  <section class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] py-10">
+    <div class="mx-auto max-w-3xl px-4 text-center sm:px-6">
+      <h1 class="text-2xl font-semibold tracking-[0.1em] uppercase sm:text-3xl">
+        SEARCH STORE
+      </h1>
+      <form action="/search" method="get" class="mt-5 flex">
+        <input
+          type="search"
+          name="q"
+          value={q}
+          placeholder="Search premade fans, curls (C, CC, D), tweezers, guides..."
+          aria-label="Search query"
+          class="h-12 flex-1 border border-[var(--color-border-strong)] bg-white px-4 text-sm focus:border-[var(--color-ink)] focus:outline-none"
+        />
+        <button
+          type="submit"
+          class="h-12 bg-[var(--color-btn-primary-bg)] px-7 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90"
+        >
+          Search
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-[var(--container-max)] px-4 py-12 sm:px-6 lg:px-8">
+    {!q ? (
+      <div class="py-10 text-center text-sm font-light text-[var(--color-muted)]">
+        Enter a keyword above (for example: <strong>premade</strong>, <strong>dark brown</strong>,{' '}
+        <strong>tweezer</strong>, or <strong>anime</strong>).
+      </div>
+    ) : (
+      <div class="space-y-12">
+        {/* Products Group */}
+        <div>
+          <h2 class="border-b border-[var(--color-border)] pb-3 text-sm font-semibold tracking-[0.14em] uppercase">
+            Products ({results.products.length})
+          </h2>
+          {results.products.length === 0 ? (
+            <p class="py-6 text-xs text-[var(--color-muted)]">
+              No products matched &ldquo;{q}&rdquo;.
+            </p>
+          ) : (
+            <div class="mt-6 grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-4">
+              {results.products.map((product) => (
+                <SmartProductCard
+                  client:load
+                  product={product}
+                  siblingCount={
+                    product.siblingGroupId
+                      ? siblingCounts[product.siblingGroupId]
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Collections & Articles Groups */}
+        <div class="grid gap-10 lg:grid-cols-2">
+          <div>
+            <h2 class="border-b border-[var(--color-border)] pb-3 text-sm font-semibold tracking-[0.14em] uppercase">
+              Collections ({results.collections.length})
+            </h2>
+            {results.collections.length === 0 ? (
+              <p class="py-4 text-xs text-[var(--color-muted)]">No matching collections.</p>
+            ) : (
+              <div class="mt-4 space-y-3">
+                {results.collections.map((col) => (
+                  <a
+                    href={`/collections/${col.slug}`}
+                    class="block border border-[var(--color-border)] p-4 transition hover:border-[var(--color-ink)]"
+                  >
+                    <div class="text-xs font-semibold tracking-[0.1em] uppercase">{col.name}</div>
+                    <p class="mt-1 text-xs font-light text-[var(--color-muted)]">
+                      {col.description}
+                    </p>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <h2 class="border-b border-[var(--color-border)] pb-3 text-sm font-semibold tracking-[0.14em] uppercase">
+              Blog Articles ({results.articles.length})
+            </h2>
+            {results.articles.length === 0 ? (
+              <p class="py-4 text-xs text-[var(--color-muted)]">No matching articles.</p>
+            ) : (
+              <div class="mt-4 space-y-3">
+                {results.articles.map((art) => (
+                  <a
+                    href={`/blogs/news/${art.slug}`}
+                    class="block border border-[var(--color-border)] p-4 transition hover:border-[var(--color-ink)]"
+                  >
+                    <div class="text-[10px] font-semibold tracking-[0.12em] text-[var(--color-muted)] uppercase">
+                      {art.category}
+                    </div>
+                    <div class="mt-1 text-xs font-semibold uppercase">{art.title}</div>
+                    <p class="mt-1 text-xs font-light text-[var(--color-muted)]">{art.excerpt}</p>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    )}
+  </section>
+</BaseLayout>

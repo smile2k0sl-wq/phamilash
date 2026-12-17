@@ -1,0 +1,49 @@
+{
+  "name": "phamilash-global",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phamilash international lash extension e-commerce storefront on Cloudflare Workers, D1, and R2",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "cf:whoami": "wrangler whoami",
+    "cf:d1:migrate:remote": "wrangler d1 migrations apply phamilash-db --remote",
+    "cf:r2:create": "wrangler r2 bucket create phamilash-media",
+    "cf:secret:list": "wrangler secret list",
+    "cf:deploy": "astro build && wrangler deploy",
+    "cf:tail": "wrangler tail"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "@astrojs/react": "^7.1.10",
+    "@radix-ui/react-accordion": "^1.2.12",
+    "@radix-ui/react-dialog": "^1.1.15",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.2",
+    "drizzle-orm": "^0.45.4",
+    "embla-carousel-react": "^8.6.0",
+    "lucide-react": "^0.563.0",
+    "page-mascot": "^0.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.6",
+    "@playwright/test": "^1.52.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "drizzle-kit": "^0.31.8",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "wrangler": "^4.175.0"
+  }
+}

@@ -1,0 +1,261 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-rose);
+    outline-offset: 2px;
+  }
+
+  /* Unified custom select chevron (identical left/right 14px inset across all browsers) */
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2322201f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.85rem center;
+    background-size: 15px 15px;
+    padding-right: 2.5rem;
+  }
+}
+
+/* Floating bottom widgets lift cleanly above PDP Sticky Buy Bar so nothing overlaps */
+.floating-dock-left,
+.floating-dock-right {
+  transition: bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html.has-sticky-buy-bar .floating-dock-left,
+html.has-sticky-buy-bar .floating-dock-right {
+  bottom: 5.5rem;
+}
+
+/* ==========================================================================
+   FOCAL-STYLE STOREFRONT MICRO-INTERACTIONS & ANIMATIONS
+   ========================================================================== */
+
+@keyframes focal-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes focal-mega-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes focal-drawer-right-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes focal-drawer-left-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes focal-modal-zoom-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes focal-overlay-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes focal-accordion-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes focal-accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+.animate-focal-fade-up {
+  animation: focal-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-focal-mega {
+  animation: focal-mega-drop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-right {
+  animation: focal-drawer-right-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-left {
+  animation: focal-drawer-left-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-in {
+  animation: focal-modal-zoom-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-overlay-in {
+  animation: focal-overlay-fade 0.24s ease-out both;
+}
+
+/* Radix Accordion smooth open/close */
+[data-state='open'].focal-accordion-content {
+  overflow: hidden;
+  animation: focal-accordion-down 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-state='closed'].focal-accordion-content {
+  overflow: hidden;
+  animation: focal-accordion-up 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Signature Focal left-to-right animated link underline */
+.focal-link {
+  position: relative;
+}
+.focal-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: right center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.focal-link:hover::after {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+/* Focal Button subtle hover lift & sweep */
+.focal-btn {
+  transition:
+    background-color 0.24s ease,
+    color 0.24s ease,
+    border-color 0.24s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s ease;
+}
+.focal-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.focal-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* Scroll reveal helper (progressive enhancement — visible by default if JS off) */
+.reveal-section {
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal-section.is-pending {
+  opacity: 0;
+  transform: translateY(20px);
+}
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Thin Rose Scrollbar for sticky Filter Sidebar & Drawers */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--color-border-strong);
+  border-radius: 9999px;
+}
+
+/* Clean Mobile Horizontal Snap Carousel */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-focal-fade-up,
+  .animate-focal-mega,
+  .animate-drawer-right,
+  .animate-drawer-left,
+  .animate-modal-in,
+  .animate-overlay-in,
+  .reveal-section {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

@@ -1,0 +1,102 @@
+---
+import '../styles/global.css';
+import SiteHeader from '../components/islands/SiteHeader';
+import SiteFooter from '../components/islands/SiteFooter';
+import CartDrawer from '../components/islands/CartDrawer';
+import QuickViewModal from '../components/islands/QuickViewModal';
+import GlobalModals from '../components/islands/GlobalModals';
+import { resolveCommerceRepository } from '../lib/repositories';
+import { detectVisitorCountryIso2 } from '../lib/utils/geo';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'Phamilash | Professional Eyelash Extension Supplies',
+  description = 'Global professional eyelash extension supplies: heat-bonded premade volume fans, cashmere classic trays, precision tweezers, and studio essentials.',
+} = Astro.props;
+
+const { repo } = await resolveCommerceRepository();
+const settings = await repo.getSiteSettings();
+const { featureFlags: flags, brand, shippingZones } = settings;
+const detectedGeoIso2 = detectVisitorCountryIso2(Astro.request, Astro.url);
+
+const radiusBase = Math.max(4, Math.min(20, brand.borderRadiusPx || 10));
+const dynamicBrandVars = `:root {
+  --color-chrome-bg: ${brand.chromeBg};
+  --color-announcement-bg: ${brand.announcementBg};
+  --color-btn-primary-bg: ${brand.btnPrimaryBg};
+  --color-sale: ${brand.saleAccent};
+  --radius-sm: ${Math.max(4, Math.round(radiusBase * 0.65))}px;
+  --radius-md: ${radiusBase}px;
+  --radius-lg: ${Math.round(radiusBase * 1.6)}px;
+}`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>{title}</title>
+    <style set:html={dynamicBrandVars} />
+    <script is:inline define:vars={{ detectedGeoIso2 }}>
+      window.__PHAMILASH_GEO_ISO2__ = detectedGeoIso2;
+    </script>
+  </head>
+  <body class="flex min-h-screen flex-col bg-[var(--color-bg)] font-light text-[var(--text-base-size)] text-[var(--color-ink)]">
+    <SiteHeader
+      client:load
+      flags={flags}
+      brand={brand}
+      shippingZones={shippingZones}
+    />
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <SiteFooter client:visible />
+
+    <CartDrawer client:load />
+    <QuickViewModal client:load />
+    <GlobalModals client:load flags={flags} />
+
+    <script is:inline>
+      (() => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const nodes = document.querySelectorAll('.reveal-section');
+        if (!('IntersectionObserver' in window) || nodes.length === 0) return;
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                entry.target.classList.remove('is-pending');
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+              }
+            }
+          },
+          { rootMargin: '0px 0px -60px 0px', threshold: 0.05 },
+        );
+        nodes.forEach((el) => {
+          if (el.closest('astro-island')) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.top > window.innerHeight * 0.92) {
+            el.classList.add('is-pending');
+            observer.observe(el);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

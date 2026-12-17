@@ -1,0 +1,147 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProductDetailClient from '../../components/islands/ProductDetailClient';
+import ProductReviews from '../../components/islands/ProductReviews';
+import SmartProductCard from '../../components/storefront/SmartProductCard';
+import { resolveCommerceRepository } from '../../lib/repositories';
+
+const { slug = '' } = Astro.params;
+const { repo } = await resolveCommerceRepository();
+
+const product = await repo.getProductBySlug(slug);
+if (!product) {
+  return new Response('Product not found', { status: 404 });
+}
+
+const [category, siblings, reviews, allProducts, flags] = await Promise.all([
+  repo.getCategoryBySlug(product.categorySlug),
+  product.siblingGroupId
+    ? repo.getSiblingProducts(product.siblingGroupId)
+    : Promise.resolve([]),
+  repo.getReviewsByProductId(product.id),
+  repo.getProducts(),
+  repo.getFeatureFlags(),
+]);
+
+const initialVariantSku = Astro.url.searchParams.get('variant');
+
+const relatedProducts = allProducts
+  .filter((p) => p.id !== product.id)
+  .sort((a, b) => {
+    const aSameCat = a.categorySlug === product.categorySlug ? 0 : 1;
+    const bSameCat = b.categorySlug === product.categorySlug ? 0 : 1;
+    if (aSameCat !== bSameCat) return aSameCat - bSameCat;
+    return a.salesRank - b.salesRank;
+  })
+  .slice(0, 4);
+
+const siblingCounts: Record<string, number> = {};
+for (const p of allProducts) {
+  if (p.siblingGroupId) {
+    siblingCounts[p.siblingGroupId] = (siblingCounts[p.siblingGroupId] ?? 0) + 1;
+  }
+}
+
+const minPriceUsd = (
+  Math.min(...product.variants.map((v) => v.priceUsdCents)) / 100
+).toFixed(2);
+const maxPriceUsd = (
+  Math.max(...product.variants.map((v) => v.priceUsdCents)) / 100
+).toFixed(2);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: product.title,
+  description: product.description,
+  brand: { '@type': 'Brand', name: 'Phamilash' },
+  aggregateRating: {
+    '@type': 'AggregateRating',
+    ratingValue: product.ratingAverage,
+    reviewCount: product.reviewCount,
+  },
+  offers: {
+    '@type': 'AggregateOffer',
+    priceCurrency: 'USD',
+    lowPrice: minPriceUsd,
+    highPrice: maxPriceUsd,
+    offerCount: product.variants.length,
+    availability: product.variants.some((v) => v.stockQuantity > 0)
+      ? 'https://schema.org/InStock'
+      : 'https://schema.org/OutOfStock',
+  },
+};
+---
+
+<BaseLayout
+  title={product.seoMeta.title}
+  description={product.seoMeta.description}
+>
+  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
+  <!-- Breadcrumb Bar -->
+  <div class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]">
+    <nav
+      aria-label="Breadcrumb"
+      class="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-[11px] font-light tracking-[0.1em] text-[var(--color-muted)] uppercase sm:px-6 lg:px-10 xl:px-12"
+    >
+      <a href="/" class="hover:text-[var(--color-ink)]">Home</a>
+      <span>/</span>
+      <a
+        href={`/collections/${product.categorySlug}`}
+        class="hover:text-[var(--color-ink)]"
+      >
+        {category?.name ?? product.categorySlug}
+      </a>
+      <span>/</span>
+      <span class="truncate font-medium text-[var(--color-ink)]">
+        {product.title}
+      </span>
+    </nav>
+  </div>
+
+  <!-- Main PDP Section -->
+  <ProductDetailClient
+    client:load
+    product={product}
+    siblings={siblings}
+    initialVariantSku={initialVariantSku}
+    flags={flags}
+  />
+
+  <!-- Product Reviews Section (#reviews) -->
+  <ProductReviews
+    client:visible
+    productId={product.id}
+    productTitle={product.title}
+    ratingAverage={product.ratingAverage}
+    reviewCount={product.reviewCount}
+    initialReviews={reviews}
+  />
+
+  <!-- Related Products ("YOU MAY ALSO LIKE") -->
+  <section class="border-t border-[var(--color-border)] bg-white py-14 lg:py-16">
+    <div class="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
+      <div class="text-center">
+        <p class="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-brand-rose)] uppercase">
+          COMPLETE YOUR STUDIO CART
+        </p>
+        <h2 class="mt-1.5 text-2xl font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase">
+          YOU MAY ALSO LIKE
+        </h2>
+      </div>
+
+      <div class="mt-10 grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+        {relatedProducts.map((rel) => (
+          <SmartProductCard
+            client:visible
+            product={rel}
+            siblingCount={
+              rel.siblingGroupId ? siblingCounts[rel.siblingGroupId] : undefined
+            }
+          />
+        ))}
+      </div>
+    </div>
+  </section>
+</BaseLayout>

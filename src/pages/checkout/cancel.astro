@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+const orderNumber = Astro.url.searchParams.get('order');
+---
+
+<BaseLayout title="Checkout Cancelled | Phamilash">
+  <section
+    data-testid="checkout-cancel-page"
+    class="mx-auto max-w-xl px-4 py-24 text-center"
+  >
+    <p class="text-xs font-semibold tracking-[0.18em] text-[var(--color-muted)] uppercase">
+      CHECKOUT CANCELLED
+    </p>
+    <h1 class="mt-2 text-3xl font-semibold tracking-[0.08em] uppercase">
+      NO PAYMENT WAS TAKEN
+    </h1>
+    <p class="mt-3 text-sm font-light leading-relaxed text-[var(--color-muted)]">
+      {orderNumber ? `Pending order ${orderNumber} was cancelled. ` : ''}
+      Your cart items are still saved—you can return to checkout anytime to retry with PayPal or
+      Stripe (USD).
+    </p>
+    <div class="mt-8 flex flex-wrap justify-center gap-3">
+      <a
+        href="/checkout"
+        class="inline-flex h-12 items-center justify-center bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90"
+      >
+        Return to Checkout
+      </a>
+      <a
+        href="/collections/all"
+        class="inline-flex h-12 items-center justify-center border border-[var(--color-ink)] px-8 text-xs font-semibold tracking-[0.16em] uppercase"
+      >
+        Continue Shopping
+      </a>
+    </div>
+  </section>
+</BaseLayout>
