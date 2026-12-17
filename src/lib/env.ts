@@ -15,6 +15,32 @@ export interface CloudflareWorkerEnv {
   STRIPE_WEBHOOK_SECRET?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
+  // Phase 4 Tracking (all optional; tracking is a safe no-op when unset)
+  PUBLIC_GTM_ID?: string;
+  PUBLIC_GA4_ID?: string;
+  PUBLIC_META_PIXEL_ID?: string;
+  PUBLIC_TIKTOK_PIXEL_ID?: string;
+  META_CAPI_ACCESS_TOKEN?: string;
+  META_TEST_EVENT_CODE?: string;
+  TIKTOK_EVENTS_ACCESS_TOKEN?: string;
+  TIKTOK_TEST_EVENT_CODE?: string;
+}
+
+type EnvLike = Record<string, string | undefined>;
+
+/** Resolves optional Phase 4 tracking vars from Worker env first, then process.env. */
+function readTrackingEnv(cfEnv: EnvLike, pEnv: EnvLike) {
+  const pick = (key: string) => cfEnv[key] ?? pEnv[key];
+  return {
+    PUBLIC_GTM_ID: pick('PUBLIC_GTM_ID'),
+    PUBLIC_GA4_ID: pick('PUBLIC_GA4_ID'),
+    PUBLIC_META_PIXEL_ID: pick('PUBLIC_META_PIXEL_ID'),
+    PUBLIC_TIKTOK_PIXEL_ID: pick('PUBLIC_TIKTOK_PIXEL_ID'),
+    META_CAPI_ACCESS_TOKEN: pick('META_CAPI_ACCESS_TOKEN'),
+    META_TEST_EVENT_CODE: pick('META_TEST_EVENT_CODE'),
+    TIKTOK_EVENTS_ACCESS_TOKEN: pick('TIKTOK_EVENTS_ACCESS_TOKEN'),
+    TIKTOK_TEST_EVENT_CODE: pick('TIKTOK_TEST_EVENT_CODE'),
+  };
 }
 
 /**
@@ -29,6 +55,7 @@ export async function getWorkerEnv(): Promise<CloudflareWorkerEnv> {
     if (typeof process !== 'undefined' && process.env) {
       return {
         ...cfEnv,
+        ...readTrackingEnv(cfEnv as unknown as EnvLike, process.env),
         PAYPAL_CLIENT_ID: cfEnv.PAYPAL_CLIENT_ID ?? process.env.PAYPAL_CLIENT_ID,
         PAYPAL_CLIENT_SECRET:
           cfEnv.PAYPAL_CLIENT_SECRET ?? process.env.PAYPAL_CLIENT_SECRET,
@@ -62,6 +89,7 @@ export async function getWorkerEnv(): Promise<CloudflareWorkerEnv> {
       RESEND_API_KEY: pEnv.RESEND_API_KEY,
       RESEND_FROM_EMAIL:
         pEnv.RESEND_FROM_EMAIL ?? 'Phamilash Orders <orders@phamilash.com>',
+      ...readTrackingEnv({}, pEnv),
     };
   }
 }

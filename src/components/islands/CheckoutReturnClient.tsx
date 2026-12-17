@@ -4,6 +4,40 @@ import type { AdminOrder } from '../../lib/repositories/types';
 import type { EmailDispatchResult } from '../../lib/payments/email';
 import { formatMoneyFromUsdCents } from '../../lib/utils/currency';
 import { storefrontStore } from '../../lib/store/storefront-store';
+import { trackStorefrontEvent } from '../../lib/tracking/events';
+
+function trackPurchaseOnce(order: AdminOrder) {
+  const storageKey = `phamilash_purchase_tracked_${order.orderNumber}`;
+  try {
+    if (window.sessionStorage.getItem(storageKey)) return;
+  } catch {
+    /* sessionStorage unavailable: rely on event_id deduplication */
+  }
+
+  const result = trackStorefrontEvent({
+    eventName: 'purchase',
+    eventId: `purchase_${order.orderNumber}`,
+    orderNumber: order.orderNumber,
+    valueUsd: order.totalCents / 100,
+    currency: 'USD',
+    email: order.customerEmail,
+    items: order.items.map((item) => ({
+      id: item.sku,
+      name: item.titleSnapshot,
+      quantity: item.quantity,
+      priceUsd: item.unitPriceCents / 100,
+    })),
+  });
+
+  // Only mark as sent when consent allowed something to fire.
+  if (result.dataLayer || result.fbq || result.ttq) {
+    try {
+      window.sessionStorage.setItem(storageKey, '1');
+    } catch {
+      /* ignore */
+    }
+  }
+}
 
 export default function CheckoutReturnClient() {
   const [status, setStatus] = useState<'verifying' | 'paid' | 'error'>('verifying');
@@ -55,6 +89,7 @@ export default function CheckoutReturnClient() {
           setEmailInfo(data.email ?? null);
           setStatus('paid');
           storefrontStore.clearCart();
+          trackPurchaseOnce(data.order);
         } else {
           setErrorMsg(data.error ?? 'Payment verification failed.');
           setStatus('error');

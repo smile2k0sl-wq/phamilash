@@ -3,6 +3,11 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import ProductDetailClient from '../../components/islands/ProductDetailClient';
 import ProductReviews from '../../components/islands/ProductReviews';
 import SmartProductCard from '../../components/storefront/SmartProductCard';
+import JsonLd from '../../components/seo/JsonLd.astro';
+import {
+  buildBreadcrumbJsonLd,
+  buildProductGroupJsonLd,
+} from '../../lib/seo/jsonld';
 import { resolveCommerceRepository } from '../../lib/repositories';
 
 const { slug = '' } = Astro.params;
@@ -42,42 +47,28 @@ for (const p of allProducts) {
   }
 }
 
-const minPriceUsd = (
-  Math.min(...product.variants.map((v) => v.priceUsdCents)) / 100
-).toFixed(2);
-const maxPriceUsd = (
-  Math.max(...product.variants.map((v) => v.priceUsdCents)) / 100
-).toFixed(2);
-
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'Product',
-  name: product.title,
-  description: product.description,
-  brand: { '@type': 'Brand', name: 'Phamilash' },
-  aggregateRating: {
-    '@type': 'AggregateRating',
-    ratingValue: product.ratingAverage,
-    reviewCount: product.reviewCount,
-  },
-  offers: {
-    '@type': 'AggregateOffer',
-    priceCurrency: 'USD',
-    lowPrice: minPriceUsd,
-    highPrice: maxPriceUsd,
-    offerCount: product.variants.length,
-    availability: product.variants.some((v) => v.stockQuantity > 0)
-      ? 'https://schema.org/InStock'
-      : 'https://schema.org/OutOfStock',
-  },
-};
+const siteUrl = (Astro.site ?? Astro.url).origin;
+const jsonLd = [
+  buildProductGroupJsonLd(product, siblings, siteUrl, reviews),
+  buildBreadcrumbJsonLd(
+    [
+      { name: 'Home', url: '/' },
+      {
+        name: category?.name ?? product.categorySlug,
+        url: `/collections/${product.categorySlug}`,
+      },
+      { name: product.title, url: `/products/${product.slug}` },
+    ],
+    siteUrl,
+  ),
+];
 ---
 
 <BaseLayout
   title={product.seoMeta.title}
   description={product.seoMeta.description}
 >
-  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  <JsonLd slot="head" data={jsonLd} />
 
   <!-- Breadcrumb Bar -->
   <div class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]">

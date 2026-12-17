@@ -5,6 +5,8 @@ import FeaturedProductCarousel from '../components/islands/FeaturedProductCarous
 import FeaturedProductInline from '../components/islands/FeaturedProductInline';
 import LashStudioFinder from '../components/islands/LashStudioFinder';
 import TrustBar from '../components/islands/TrustBar';
+import JsonLd from '../components/seo/JsonLd.astro';
+import { buildOrganizationJsonLd, buildWebsiteJsonLd } from '../lib/seo/jsonld';
 import { resolveCommerceRepository } from '../lib/repositories';
 
 const { repo } = await resolveCommerceRepository();
@@ -22,6 +24,8 @@ const [
   repo.getSiteSettings(),
 ]);
 const flags = settings.featureFlags;
+const siteUrl = (Astro.site ?? Astro.url).origin;
+const homeJsonLd = [buildOrganizationJsonLd(siteUrl), buildWebsiteJsonLd(siteUrl)];
 
 // Ensure carousel has enough cards to fill 5-6 columns cleanly on ultrawide monitors
 const carouselProducts =
@@ -127,6 +131,7 @@ const POPULAR_COLLECTIONS = [
 ---
 
 <BaseLayout title="Phamilash | Professional Eyelash Extension Supplies">
+  <JsonLd slot="head" data={homeJsonLd} />
   <!-- SECTION 3: Hero Banner Slider (No left/right arrows — smooth dots & swipe like reference) -->
   <HeroSlider client:load slides={settings.heroSlides} />
 

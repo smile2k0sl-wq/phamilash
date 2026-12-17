@@ -4,6 +4,11 @@ import {
   sendOrderConfirmationEmail,
   type EmailDispatchResult,
 } from './email';
+import {
+  dispatchServerTrackingEvent,
+  type ServerTrackingInput,
+} from '../tracking/server';
+import { createTrackingEventId } from '../tracking/events';
 
 export interface FinalizeOrderResult {
   ok: boolean;
@@ -23,6 +28,7 @@ export async function markOrderPaidIdempotent(params: {
   paymentIntentId: string;
   siteOrigin: string;
   emailDispatcher?: typeof sendOrderConfirmationEmail;
+  trackingDispatcher?: typeof dispatchServerTrackingEvent;
 }): Promise<FinalizeOrderResult> {
   const { transitioned, order } = await params.repo.markOrderPaidAtomic(
     params.orderId,
@@ -39,6 +45,31 @@ export async function markOrderPaidIdempotent(params: {
 
   const dispatch = params.emailDispatcher ?? sendOrderConfirmationEmail;
   const email = await dispatch(params.env, order, params.siteOrigin);
+
+  // Exactly-once server-side purchase (only reached when freshly marked paid).
+  // event_id matches the browser pixel so Meta/TikTok deduplicate. Never fails finalization.
+  try {
+    const trackingDispatch =
+      params.trackingDispatcher ?? dispatchServerTrackingEvent;
+    const input: ServerTrackingInput = {
+      eventName: 'purchase',
+      eventId: createTrackingEventId('purchase', order.orderNumber),
+      valueUsd: order.totalCents / 100,
+      currency: 'USD',
+      orderNumber: order.orderNumber,
+      email: order.customerEmail,
+      sourceUrl: `${params.siteOrigin.replace(/\/$/, '')}/checkout/return?order=${encodeURIComponent(order.orderNumber)}`,
+      items: order.items.map((item) => ({
+        id: item.sku,
+        name: item.titleSnapshot,
+        quantity: item.quantity,
+        priceUsd: item.unitPriceCents / 100,
+      })),
+    };
+    await trackingDispatch(params.env, input);
+  } catch {
+    /* tracking is best-effort */
+  }
 
   return {
     ok: true,

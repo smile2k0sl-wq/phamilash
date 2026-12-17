@@ -3,6 +3,11 @@ import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { resolveCommerceRepository } from '../../../lib/repositories';
 import SmartProductCard from '../../../components/storefront/SmartProductCard';
+import JsonLd from '../../../components/seo/JsonLd.astro';
+import {
+  buildArticleJsonLd,
+  buildBreadcrumbJsonLd,
+} from '../../../lib/seo/jsonld';
 
 const { slug = '' } = Astro.params;
 const allPosts = await getCollection('blog');
@@ -16,12 +21,26 @@ const { Content } = await render(post);
 const otherPosts = allPosts.filter((p) => p.id !== post.id);
 const { repo } = await resolveCommerceRepository();
 const relatedProducts = await repo.getFeaturedProducts(2);
+
+const siteUrl = (Astro.site ?? Astro.url).origin;
+const jsonLd = [
+  buildArticleJsonLd({ slug: post.id, ...post.data }, siteUrl),
+  buildBreadcrumbJsonLd(
+    [
+      { name: 'Home', url: '/' },
+      { name: 'Blog', url: '/blogs/news' },
+      { name: post.data.title, url: `/blogs/news/${post.id}` },
+    ],
+    siteUrl,
+  ),
+];
 ---
 
 <BaseLayout
   title={`${post.data.title} | Phamilash Blog`}
   description={post.data.excerpt}
 >
+  <JsonLd slot="head" data={jsonLd} />
   <!-- Full-Width Editorial Header Band -->
   <section class="w-full border-b border-[var(--color-border)] bg-[var(--color-canvas-blush)] px-4 py-10 sm:px-6 lg:px-10 lg:py-14 xl:px-12">
     <nav class="flex items-center gap-2 text-[11px] font-light tracking-[0.1em] text-[var(--color-muted)] uppercase">

@@ -3,6 +3,11 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import CollectionBrowser from '../../components/islands/CollectionBrowser';
 import { resolveCommerceRepository } from '../../lib/repositories';
 import { parseCollectionFilterParams } from '../../lib/utils/collection-filters';
+import JsonLd from '../../components/seo/JsonLd.astro';
+import {
+  buildBreadcrumbJsonLd,
+  buildCollectionPageJsonLd,
+} from '../../lib/seo/jsonld';
 
 const { slug = 'all' } = Astro.params;
 const { repo } = await resolveCommerceRepository();
@@ -27,12 +32,25 @@ for (const p of allCatalogProducts) {
 }
 
 const { category, products, availableFacets } = collectionData;
+
+const siteUrl = (Astro.site ?? Astro.url).origin;
+const jsonLd = [
+  buildBreadcrumbJsonLd(
+    [
+      { name: 'Home', url: '/' },
+      { name: category.name, url: `/collections/${category.slug}` },
+    ],
+    siteUrl,
+  ),
+  buildCollectionPageJsonLd(category, products, siteUrl),
+];
 ---
 
 <BaseLayout
   title={`${category.name} | Phamilash`}
   description={category.description}
 >
+  <JsonLd slot="head" data={jsonLd} />
   <!-- Collection Header Banner -->
   <section class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]">
     <div class="mx-auto max-w-[var(--container-max)] px-4 py-10 text-center sm:px-6 lg:px-8">

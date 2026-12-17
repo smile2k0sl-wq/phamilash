@@ -2,9 +2,18 @@ import { expect, test } from '@playwright/test';
 
 test.describe('Phase 1 Acceptance — Full Storefront E2E Journeys', () => {
   test.beforeEach(async ({ page }) => {
-    // Prevent delayed Welcome Popup from intercepting automated E2E clicks
+    // Prevent delayed Welcome Popup and Cookie Consent Banner from intercepting existing E2E clicks
     await page.addInitScript(() => {
       window.localStorage.setItem('phamilash_welcome_dismissed_v1', '1');
+      window.localStorage.setItem(
+        'phamilash_consent_v1',
+        JSON.stringify({
+          necessary: true,
+          analytics: false,
+          marketing: false,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        }),
+      );
     });
   });
 
@@ -243,5 +252,184 @@ test.describe('Phase 1 Acceptance — Full Storefront E2E Journeys', () => {
     const sitemap = await request.get('/sitemap.xml');
     expect(sitemap.status()).toBe(200);
     expect(await sitemap.text()).toContain('/collections/premade-volume-fans');
+  });
+});
+
+test.describe('Phase 4 Acceptance — SEO JSON-LD, Cookie Consent & Tracking API', () => {
+  test.beforeEach(async ({ page }) => {
+    // Only dismiss Welcome Popup; leave Cookie Consent unset to test global opt-in default
+    await page.addInitScript(() => {
+      window.localStorage.setItem('phamilash_welcome_dismissed_v1', '1');
+    });
+  });
+
+  test('SEO/GEO JSON-LD renders valid ProductGroup (USD Offers) on PDP, Organization+WebSite on Home, and BlogPosting on Blog', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    // 1. PDP: ProductGroup + hasVariant USD Offers + BreadcrumbList
+    await page.goto('/products/premade-volume-fans-short-stem-matte-black', {
+      waitUntil: 'networkidle',
+    });
+    const pdpScripts = await page
+      .locator('head script[type="application/ld+json"]')
+      .allTextContents();
+    expect(pdpScripts.length).toBeGreaterThanOrEqual(2);
+    const pdpSchemas = pdpScripts.map((raw) => JSON.parse(raw) as Record<string, unknown>);
+
+    const productGroup = pdpSchemas.find((s) => s['@type'] === 'ProductGroup');
+    expect(productGroup).toBeDefined();
+    expect(productGroup!['@context']).toBe('https://schema.org');
+    const variants = productGroup!.hasVariant as Array<Record<string, unknown>>;
+    expect(Array.isArray(variants)).toBe(true);
+    expect(variants.length).toBeGreaterThan(0);
+    for (const v of variants) {
+      expect(v['@type']).toBe('Product');
+      expect(typeof v.sku).toBe('string');
+      const offer = v.offers as Record<string, unknown>;
+      expect(offer['@type']).toBe('Offer');
+      expect(offer.priceCurrency).toBe('USD');
+      expect(Number(offer.price)).toBeGreaterThan(0);
+      expect(String(offer.url)).toContain(`?variant=${encodeURIComponent(String(v.sku))}`);
+    }
+    expect(pdpSchemas.some((s) => s['@type'] === 'BreadcrumbList')).toBe(true);
+
+    // 2. Homepage: Organization + WebSite SearchAction
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const homeSchemas = (
+      await page.locator('head script[type="application/ld+json"]').allTextContents()
+    ).map((raw) => JSON.parse(raw) as Record<string, unknown>);
+    expect(homeSchemas.some((s) => s['@type'] === 'Organization')).toBe(true);
+    const webSite = homeSchemas.find((s) => s['@type'] === 'WebSite');
+    expect(webSite).toBeDefined();
+    const action = webSite!.potentialAction as Record<string, unknown>;
+    expect(action['@type']).toBe('SearchAction');
+
+    // 3. Blog article: BlogPosting + BreadcrumbList
+    await page.goto('/blogs/news/short-stem-vs-long-stem-premade-fans-guide', {
+      waitUntil: 'networkidle',
+    });
+    const blogSchemas = (
+      await page.locator('head script[type="application/ld+json"]').allTextContents()
+    ).map((raw) => JSON.parse(raw) as Record<string, unknown>);
+    expect(blogSchemas.some((s) => s['@type'] === 'BlogPosting')).toBe(true);
+    expect(blogSchemas.some((s) => s['@type'] === 'BreadcrumbList')).toBe(true);
+
+    expect(errors).toEqual([]);
+  });
+
+  test('Cookie Consent Banner defaults to global opt-in denied and persists Reject, Customize, and Accept All', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    // Default display on first visit
+    const banner = page.getByTestId('cookie-consent-banner');
+    await expect(banner).toBeVisible();
+
+    // Verify Consent Mode v2 default-denied was pushed to dataLayer before any user action
+    const hasDefaultDenied = await page.evaluate(() => {
+      const dl = (window as unknown as { dataLayer?: unknown[] }).dataLayer ?? [];
+      return dl.some((entry) => {
+        if (!entry || typeof entry !== 'object') return false;
+        const args = Array.from(entry as ArrayLike<unknown>);
+        const payload = args[2] as Record<string, string> | undefined;
+        return (
+          args[0] === 'consent' &&
+          args[1] === 'default' &&
+          payload?.ad_storage === 'denied' &&
+          payload?.analytics_storage === 'denied'
+        );
+      });
+    });
+    expect(hasDefaultDenied).toBe(true);
+
+    // 1. Reject non-essential -> hides banner and persists across reload
+    await page.getByTestId('consent-reject-all').click();
+    await expect(banner).toBeHidden();
+    const rejected = await page.evaluate(() =>
+      JSON.parse(window.localStorage.getItem('phamilash_consent_v1') || 'null'),
+    );
+    expect(rejected).toMatchObject({ necessary: true, analytics: false, marketing: false });
+    expect(typeof rejected.updatedAt).toBe('string');
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(banner).toBeHidden();
+
+    // 2. Re-open via custom event -> Customize (Analytics ON, Marketing OFF) -> Save preferences
+    await page.evaluate(() => window.dispatchEvent(new Event('phamilash:open-consent')));
+    await expect(banner).toBeVisible();
+    await expect(page.getByTestId('consent-toggle-essential')).toBeDisabled();
+    await page.getByTestId('consent-toggle-analytics').check();
+    await expect(page.getByTestId('consent-toggle-marketing')).not.toBeChecked();
+    await page.getByTestId('consent-save-prefs').click();
+    await expect(banner).toBeHidden();
+
+    const customized = await page.evaluate(() =>
+      JSON.parse(window.localStorage.getItem('phamilash_consent_v1') || 'null'),
+    );
+    expect(customized).toMatchObject({ necessary: true, analytics: true, marketing: false });
+
+    // 3. Re-open -> Accept all -> persists across reload
+    await page.evaluate(() => window.dispatchEvent(new Event('phamilash:open-consent')));
+    await expect(banner).toBeVisible();
+    await page.getByTestId('consent-accept-all').click();
+    await expect(banner).toBeHidden();
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(banner).toBeHidden();
+    const accepted = await page.evaluate(() =>
+      JSON.parse(window.localStorage.getItem('phamilash_consent_v1') || 'null'),
+    );
+    expect(accepted).toMatchObject({ necessary: true, analytics: true, marketing: true });
+
+    expect(errors).toEqual([]);
+  });
+
+  test('/api/tracking/event enforces marketing consent gate and echoes event_id when granted', async ({
+    request,
+  }) => {
+    // 1. Denied consent -> rejected (403 no-op)
+    const deniedRes = await request.post('/api/tracking/event', {
+      data: {
+        eventName: 'view_item',
+        eventId: 'view_item_e2e_denied',
+        valueUsd: 24.5,
+        currency: 'USD',
+        items: [{ id: 'PM-SS-BLK-6D-D-11MM', quantity: 1, priceUsd: 24.5 }],
+        consentMarketing: false,
+      },
+    });
+    expect(deniedRes.status()).toBe(403);
+    const deniedJson = await deniedRes.json();
+    expect(deniedJson.ok).toBe(false);
+
+    // 2. Granted consent -> accepted (2xx ok with matching eventId)
+    const grantedRes = await request.post('/api/tracking/event', {
+      data: {
+        eventName: 'add_to_cart',
+        eventId: 'add_to_cart_e2e_granted_123',
+        valueUsd: 24.5,
+        currency: 'USD',
+        items: [{ id: 'PM-SS-BLK-6D-D-11MM', quantity: 1, priceUsd: 24.5 }],
+        sourceUrl: 'http://127.0.0.1:4321/products/premade-volume-fans-short-stem-matte-black',
+        consentMarketing: true,
+      },
+    });
+    expect(grantedRes.ok()).toBe(true);
+    const grantedJson = await grantedRes.json();
+    expect(grantedJson.ok).toBe(true);
+    expect(grantedJson.eventId).toBe('add_to_cart_e2e_granted_123');
   });
 });

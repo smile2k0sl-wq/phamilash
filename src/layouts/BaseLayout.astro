@@ -7,6 +7,9 @@ import QuickViewModal from '../components/islands/QuickViewModal';
 import GlobalModals from '../components/islands/GlobalModals';
 import { resolveCommerceRepository } from '../lib/repositories';
 import { detectVisitorCountryIso2 } from '../lib/utils/geo';
+import CookieConsentBanner from '../components/islands/CookieConsentBanner';
+import { getWorkerEnv } from '../lib/env';
+import { CONSENT_STORAGE_KEY, CONSENT_UPDATED_EVENT } from '../lib/tracking/consent';
 
 interface Props {
   title?: string;
@@ -22,6 +25,16 @@ const { repo } = await resolveCommerceRepository();
 const settings = await repo.getSiteSettings();
 const { featureFlags: flags, brand, shippingZones } = settings;
 const detectedGeoIso2 = detectVisitorCountryIso2(Astro.request, Astro.url);
+
+const workerEnv = (await getWorkerEnv()) as unknown as Record<string, string | undefined>;
+const pick = (k: string) => (workerEnv?.[k] ?? '').toString().trim();
+const trackingIds = {
+  gtm: pick('PUBLIC_GTM_ID'),
+  ga4: pick('PUBLIC_GA4_ID'),
+  meta: pick('PUBLIC_META_PIXEL_ID'),
+  tiktok: pick('PUBLIC_TIKTOK_PIXEL_ID'),
+};
+const consentCfg = { key: CONSENT_STORAGE_KEY, evt: CONSENT_UPDATED_EVENT };
 
 const radiusBase = Math.max(4, Math.min(20, brand.borderRadiusPx || 10));
 const dynamicBrandVars = `:root {
@@ -52,6 +65,89 @@ const dynamicBrandVars = `:root {
     <script is:inline define:vars={{ detectedGeoIso2 }}>
       window.__PHAMILASH_GEO_ISO2__ = detectedGeoIso2;
     </script>
+    <script is:inline define:vars={{ consentCfg }}>
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+      (function () {
+        var denied = {
+          ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+          analytics_storage: 'denied', functionality_storage: 'granted', security_storage: 'granted',
+        };
+        window.gtag('consent', 'default', denied);
+        try {
+          var s = JSON.parse(localStorage.getItem(consentCfg.key) || 'null');
+          if (s && typeof s.updatedAt === 'string') {
+            var m = s.marketing === true ? 'granted' : 'denied';
+            window.gtag('consent', 'update', {
+              ad_storage: m, ad_user_data: m, ad_personalization: m,
+              analytics_storage: s.analytics === true ? 'granted' : 'denied',
+              functionality_storage: 'granted', security_storage: 'granted',
+            });
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script is:inline define:vars={{ consentCfg, trackingIds }}>
+      (function () {
+        var loaded = {};
+        function addScript(src) {
+          var s = document.createElement('script');
+          s.async = true; s.src = src;
+          document.head.appendChild(s);
+        }
+        function read() {
+          try {
+            var s = JSON.parse(localStorage.getItem(consentCfg.key) || 'null');
+            if (s && typeof s.updatedAt === 'string') return { analytics: s.analytics === true, marketing: s.marketing === true };
+          } catch (e) {}
+          return { analytics: false, marketing: false };
+        }
+        function load(c) {
+          var ids = trackingIds;
+          if (c.analytics && ids.gtm && !loaded.gtm) {
+            loaded.gtm = true;
+            window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+            addScript('https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(ids.gtm));
+          }
+          if (c.analytics && ids.ga4 && !loaded.ga4) {
+            loaded.ga4 = true;
+            addScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ids.ga4));
+            window.gtag('js', new Date());
+            window.gtag('config', ids.ga4);
+          }
+          if (c.marketing && ids.meta && !loaded.meta) {
+            loaded.meta = true;
+            !function (f, b, e, v, n, t, s) {
+              if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+              if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = [];
+              t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+            }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+            window.fbq('init', ids.meta);
+            window.fbq('track', 'PageView');
+          }
+          if (c.marketing && ids.tiktok && !loaded.tiktok) {
+            loaded.tiktok = true;
+            !function (w, d, t) {
+              w.TiktokAnalyticsObject = t; var ttq = w[t] = w[t] || [];
+              ttq.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie'];
+              ttq.setAndDefer = function (t, e) { t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))); }; };
+              for (var i = 0; i < ttq.methods.length; i++) ttq.setAndDefer(ttq, ttq.methods[i]);
+              ttq.load = function (e) {
+                ttq._i = ttq._i || {}; ttq._i[e] = []; ttq._i[e]._u = 'https://analytics.tiktok.com/i18n/pixel/events.js';
+                var o = d.createElement('script'); o.async = !0; o.src = 'https://analytics.tiktok.com/i18n/pixel/events.js?sdkid=' + e + '&lib=' + t;
+                var a = d.getElementsByTagName('script')[0]; a.parentNode.insertBefore(o, a);
+              };
+              ttq.load(ids.tiktok); ttq.page();
+            }(window, document, 'ttq');
+          }
+        }
+        load(read());
+        window.addEventListener(consentCfg.evt, function (e) {
+          load((e && e.detail) || read());
+        });
+      })();
+    </script>
+    <slot name="head" />
   </head>
   <body class="flex min-h-screen flex-col bg-[var(--color-bg)] font-light text-[var(--text-base-size)] text-[var(--color-ink)]">
     <SiteHeader
@@ -70,6 +166,7 @@ const dynamicBrandVars = `:root {
     <CartDrawer client:load />
     <QuickViewModal client:load />
     <GlobalModals client:load flags={flags} />
+    <CookieConsentBanner client:load />
 
     <script is:inline>
       (() => {

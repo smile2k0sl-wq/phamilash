@@ -1,18 +1,26 @@
 name = "phamilash-global"
+main = "dist/worker/bundle/entry.mjs"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+[assets]
+directory = "dist/worker/assets"
+binding = "ASSETS"
+
 [vars]
-DATA_SOURCE = "mock"
+DATA_SOURCE = "d1"
 SITE_NAME = "Phamilash"
 
-# Phase 2+ bindings (uncomment after creating Cloudflare D1 & R2 resources)
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "phamilash-db"
-# database_id = "REPLACE_WITH_D1_DATABASE_ID"
-# migrations_dir = "drizzle"
-#
-# [[r2_buckets]]
-# binding = "MEDIA_BUCKET"
-# bucket_name = "phamilash-media"
+[[d1_databases]]
+binding = "DB"
+database_name = "phamilash-db"
+database_id = "41f1469b-deb9-44db-a266-00fcc8e93797"
+migrations_dir = "drizzle"
+
+[[kv_namespaces]]
+binding = "SESSION"
+id = "14369a5b4b1c48f5a56a757907b9c3d1"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "phamilash-media"
