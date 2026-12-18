@@ -44,12 +44,18 @@ export function buildContentSecurityPolicy(env: CloudflareWorkerEnv): string {
 
   if (env.PUBLIC_TURNSTILE_SITE_KEY?.trim()) {
     scriptSrc.push('https://challenges.cloudflare.com');
+    connectSrc.push('https://challenges.cloudflare.com');
     frameSrc.push('https://challenges.cloudflare.com');
   }
 
   if (env.PUBLIC_GTM_ID?.trim() || env.PUBLIC_GA4_ID?.trim()) {
     scriptSrc.push('https://www.googletagmanager.com', 'https://www.google-analytics.com');
-    connectSrc.push('https://www.google-analytics.com', 'https://region1.google-analytics.com');
+    connectSrc.push(
+      'https://www.googletagmanager.com',
+      'https://www.google-analytics.com',
+      'https://analytics.google.com',
+      'https://*.google-analytics.com',
+    );
   }
 
   if (env.PUBLIC_META_PIXEL_ID?.trim()) {

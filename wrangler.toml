@@ -26,6 +26,10 @@ ONEPAY_RETURN_URL = "https://phamilash.com/checkout/onepay/return"
 ONEPAY_IPN_URL = "https://phamilash.com/api/webhooks/onepay"
 ONEPAY_SETTLEMENT_CURRENCY = "USD"
 ONEPAY_USD_TO_VND_RATE = "25400"
+PUBLIC_TURNSTILE_SITE_KEY = "0x4AAAAAAG2HgLAKsHvPsOFl"
+RESEND_FROM_EMAIL = "Phami Lash <orders@phamilash.com>"
+PUBLIC_GTM_ID = "GTM-MM7JB6M7"
+PUBLIC_GA4_ID = "G-F709EWLLZP"
 
 [[d1_databases]]
 binding = "DB"
