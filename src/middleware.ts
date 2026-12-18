@@ -16,7 +16,7 @@ function isLocalHost(hostname: string): boolean {
 }
 
 const LOGIN_HTML = `<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Đăng nhập quản trị · Phami Lash</title>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="icon" type="image/svg+xml" href="/brand/phami-lash-favicon.svg?v=2"><title>Đăng nhập quản trị · Phami Lash</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f4f2;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#282828;padding:16px}
 .card{width:100%;max-width:400px;background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(34,32,31,.12);overflow:hidden}

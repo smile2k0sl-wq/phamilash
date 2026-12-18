@@ -604,3 +604,128 @@ export async function fetchSapoInventorySnapshot(
     return { ok: false, items: [] };
   }
 }
+
+export interface SapoWebhookRegistrationResult {
+  ok: boolean;
+  skipped?: boolean;
+  address: string;
+  registered: string[];
+  existing: string[];
+  failed: Array<{ topic: string; error: string }>;
+  message: string;
+}
+
+/**
+ * Registers real-time inventory & catalog webhooks directly via Sapo Admin API
+ * (`POST /admin/webhooks.json`) because Sapo Omni/Web does not expose a Webhook UI form.
+ * Idempotent: skips topics already pointing to `targetUrl`.
+ */
+export async function registerSapoWebhooks(
+  targetUrl: string,
+  options?: {
+    config?: Partial<SapoConfig>;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<SapoWebhookRegistrationResult> {
+  const cleanAddress = targetUrl.trim().replace(/\/+$/, '');
+  const cfg = await resolveSapoConfig(options?.config);
+  if (!cfg) {
+    return {
+      ok: false,
+      skipped: true,
+      address: cleanAddress,
+      registered: [],
+      existing: [],
+      failed: [],
+      message: 'Chưa cấu hình đầy đủ SAPO_STORE_DOMAIN / SAPO_API_KEY / SAPO_API_SECRET.',
+    };
+  }
+
+  const fetcher = options?.fetchImpl ?? fetch;
+  const auth = makeAuthHeader(cfg);
+
+  const requiredTopics = ['products/create', 'products/update', 'products/delete'];
+  const optionalTopics = ['inventory_levels/update'];
+
+  const existingTopics = new Set<string>();
+  try {
+    const listRes = await fetcher(`https://${cfg.storeDomain}/admin/webhooks.json`, {
+      headers: { Authorization: auth, Accept: 'application/json' },
+    });
+    if (listRes.ok) {
+      const data = (await listRes.json()) as {
+        webhooks?: Array<{ topic?: string; address?: string }>;
+      };
+      for (const wh of data.webhooks ?? []) {
+        if (
+          wh.topic &&
+          wh.address &&
+          wh.address.trim().replace(/\/+$/, '') === cleanAddress
+        ) {
+          existingTopics.add(wh.topic.trim().toLowerCase());
+        }
+      }
+    }
+  } catch {
+    /* proceed to attempt POST registration */
+  }
+
+  const registered: string[] = [];
+  const existing: string[] = [];
+  const failed: Array<{ topic: string; error: string }> = [];
+
+  for (const topic of [...requiredTopics, ...optionalTopics]) {
+    if (existingTopics.has(topic)) {
+      existing.push(topic);
+      continue;
+    }
+    try {
+      const res = await fetcher(`https://${cfg.storeDomain}/admin/webhooks.json`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: auth,
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          webhook: {
+            topic,
+            address: cleanAddress,
+            format: 'json',
+          },
+        }),
+      });
+      if (res.ok) {
+        registered.push(topic);
+      } else if (res.status === 422 && optionalTopics.includes(topic)) {
+        // Sapo Web handles inventory updates via products/update if inventory_levels/update is unavailable
+        continue;
+      } else {
+        const errText = await res.text().catch(() => '');
+        failed.push({
+          topic,
+          error: `HTTP ${res.status}${errText ? `: ${errText.slice(0, 120)}` : ''}`,
+        });
+      }
+    } catch (err) {
+      failed.push({
+        topic,
+        error: err instanceof Error ? err.message : 'Network error',
+      });
+    }
+  }
+
+  const totalActive = registered.length + existing.length;
+  const ok = failed.length === 0 && totalActive >= requiredTopics.length;
+
+  return {
+    ok,
+    address: cleanAddress,
+    registered,
+    existing,
+    failed,
+    message: ok
+      ? `Đã kích hoạt ${totalActive} Webhook tự động trên Sapo (${[...registered, ...existing].join(', ')}) → ${cleanAddress}`
+      : `Đã bật ${totalActive} Webhook, lỗi ${failed.length} sự kiện (${failed.map((f) => `${f.topic}: ${f.error}`).join('; ')}).`,
+  };
+}

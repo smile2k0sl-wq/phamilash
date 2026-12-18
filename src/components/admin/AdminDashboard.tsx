@@ -4,6 +4,8 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   ExternalLink,
@@ -15,9 +17,13 @@ import {
   Loader2,
   LogOut,
   Mail,
+  Maximize2,
   Menu,
   MessageSquare,
+  Minimize2,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -197,6 +203,46 @@ const ZONE_LABELS_VI: Record<ShippingZoneId, string> = {
 export default function AdminDashboard() {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem('phamilash_admin_nav_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [productFocusMode, setProductFocusMode] = useState(false);
+
+  const toggleNavCollapsed = () => {
+    setNavCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('phamilash_admin_nav_collapsed', next ? '1' : '0');
+      } catch {
+        /* ignore storage quota */
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '[' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      toggleNavCollapsed();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const [data, setData] = useState<AdminOverviewPayload | null>(null);
   const [crm, setCrm] = useState<AdminCrmPayload | null>(null);
   const [newCouponCode, setNewCouponCode] = useState('');
@@ -1113,45 +1159,71 @@ export default function AdminDashboard() {
   if (!data || !settingsDraft) return null;
 
   const adminTabs = [
-    ['overview', 'Tổng quan', LayoutDashboard],
-    ['products', `Sản phẩm (${data.products.length})`, Package],
-    ['categories', `Danh mục (${data.categories.length})`, FolderTree],
-    ['blog', 'Bài viết & SEO-GEO', FileText],
-    ['media', 'Thư viện Media R2', Images],
-    ['orders', `Đơn hàng (${data.orders.length})`, ShoppingBag],
-    ['reviews', `Đánh giá (${data.stats.pendingReviews} mới)`, MessageSquare],
-    ['crm', `Mã giảm giá & Khách (${crm?.coupons.length ?? 0})`, Tag],
-    ['settings', 'Cài đặt & Thương hiệu', Settings],
-    ['system', 'Hệ thống & Go-Live', Server],
+    { id: 'overview', label: 'Tổng quan', Icon: LayoutDashboard, badge: null },
+    { id: 'products', label: 'Sản phẩm', Icon: Package, badge: data.products.length },
+    { id: 'categories', label: 'Danh mục', Icon: FolderTree, badge: data.categories.length },
+    { id: 'blog', label: 'Bài viết & SEO-GEO', Icon: FileText, badge: null },
+    { id: 'media', label: 'Thư viện Media R2', Icon: Images, badge: null },
+    { id: 'orders', label: 'Đơn hàng', Icon: ShoppingBag, badge: data.orders.length },
+    {
+      id: 'reviews',
+      label: 'Đánh giá',
+      Icon: MessageSquare,
+      badge: data.stats.pendingReviews > 0 ? `${data.stats.pendingReviews} mới` : null,
+      highlight: data.stats.pendingReviews > 0,
+    },
+    { id: 'crm', label: 'Mã giảm giá & Khách', Icon: Tag, badge: crm?.coupons.length ?? 0 },
+    { id: 'settings', label: 'Cài đặt & Thương hiệu', Icon: Settings, badge: null },
+    { id: 'system', label: 'Hệ thống & Go-Live', Icon: Server, badge: null },
   ] as const;
 
+  const activeTabMeta = adminTabs.find((t) => t.id === tab) ?? adminTabs[0];
   const hasOpenProductEditor = Boolean(editingProduct || isCreatingProduct || loadingProductId);
 
+  const activeProductIndex = useMemo(
+    () => (editingProduct ? filteredProducts.findIndex((p) => p.id === editingProduct.id) : -1),
+    [editingProduct, filteredProducts],
+  );
+  const navigateAdjacentProduct = (delta: -1 | 1) => {
+    if (activeProductIndex < 0) return;
+    const next = filteredProducts[activeProductIndex + delta];
+    if (next) void fetchProductDetail(next.id);
+  };
+
   return (
-    <div className="min-h-screen bg-[#f5f5f5] pb-[max(2rem,env(safe-area-inset-bottom))] text-[#282828]">
+    <div className="min-h-screen bg-[#f6f6f7] pb-[max(2rem,env(safe-area-inset-bottom))] text-[#282828]">
       {/* Thanh tiêu đề Quản trị */}
-      <header className="sticky top-0 z-30 border-b border-white/15 bg-[var(--color-chrome-bg)] text-white">
-        <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-6 lg:px-10">
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+      <header className="sticky top-0 z-30 border-b border-white/15 bg-[var(--color-chrome-bg)] text-white shadow-xs">
+        <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:h-15 sm:px-5 lg:px-6 xl:px-8">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               aria-label="Mở menu quản trị"
               onClick={() => setMobileMenuOpen(true)}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/25 text-white hover:border-white lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/25 text-white hover:border-white lg:hidden"
             >
               <Menu className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              aria-label={navCollapsed ? 'Mở rộng menu quản trị' : 'Thu gọn menu quản trị'}
+              title={navCollapsed ? 'Mở rộng thanh điều hướng (phím [)' : 'Thu gọn thanh điều hướng (phím [)'}
+              onClick={toggleNavCollapsed}
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/20 text-white/85 transition hover:border-white/50 hover:bg-white/10 hover:text-white lg:inline-flex"
+            >
+              {navCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
             <img
               src="/brand/phami-lash-refined-blush-registered.svg"
               alt="Phami Lash"
-              className="h-7 w-auto shrink-0 object-contain sm:h-8"
+              className="h-7 w-auto shrink-0 object-contain"
             />
-            <span className="hidden truncate border-l border-white/20 pl-3 text-xs font-semibold tracking-[0.14em] text-white/85 uppercase sm:inline">
-              QUẢN TRỊ {settingsDraft.brand.brandName}
+            <span className="hidden truncate border-l border-white/20 pl-3 text-xs font-semibold tracking-[0.1em] text-white/90 uppercase sm:inline">
+              {activeTabMeta.label}
             </span>
-            <span className="hidden items-center gap-1 border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.08em] text-emerald-300 uppercase whitespace-nowrap md:inline-flex">
+            <span className="hidden items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold tracking-[0.08em] text-emerald-300 uppercase whitespace-nowrap md:inline-flex">
               <ShieldCheck className="h-3 w-3 shrink-0" />
-              Cơ sở dữ liệu {data.dataSource.toUpperCase()}
+              {data.dataSource.toUpperCase()}
             </span>
           </div>
 
@@ -1221,7 +1293,7 @@ export default function AdminDashboard() {
               </button>
             </div>
             <nav className="flex-1 space-y-1 overflow-y-auto p-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-              {adminTabs.map(([id, label, Icon]) => (
+              {adminTabs.map(({ id, label, Icon, badge }) => (
                 <button
                   key={id}
                   type="button"
@@ -1230,14 +1302,25 @@ export default function AdminDashboard() {
                     setMobileMenuOpen(false);
                     scrollToTopOnMobile();
                   }}
-                  className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold tracking-[0.03em] transition ${
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold tracking-[0.02em] transition ${
                     tab === id
                       ? 'bg-[var(--color-brand-rose)] text-white shadow-xs'
                       : 'text-[#282828] hover:bg-[var(--color-surface-alt)]'
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{label}</span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{label}</span>
+                  </span>
+                  {badge !== null && (
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        tab === id ? 'bg-white/20 text-white' : 'bg-[#f1f1f3] text-[#555]'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  )}
                 </button>
               ))}
             </nav>
@@ -1262,17 +1345,21 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      <div className="grid w-full gap-4 px-4 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:grid-cols-12 lg:px-10">
-        {/* Menu bên trái (Mobile quick-scroll strip + Desktop sticky sidebar) */}
-        <aside className="min-w-0 lg:col-span-2">
+      <div className="flex w-full flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-5 sm:py-5 lg:flex-row lg:items-start lg:px-6 xl:px-8">
+        {/* Menu bên trái (Mobile quick-scroll strip + Desktop collapsible icon rail) */}
+        <aside
+          className={`min-w-0 lg:sticky lg:top-[72px] lg:shrink-0 lg:transition-[width] lg:duration-200 ${
+            navCollapsed ? 'lg:w-[68px]' : 'lg:w-[228px]'
+          }`}
+        >
           <nav className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
-            {adminTabs.map(([id, label, Icon]) => (
+            {adminTabs.map(({ id, label, Icon, badge }) => (
               <button
                 key={id}
                 type="button"
                 data-testid={`admin-tab-mobile-${id}`}
                 onClick={() => setTab(id)}
-                className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-xs font-semibold tracking-[0.03em] whitespace-nowrap transition ${
+                className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-left text-xs font-semibold tracking-[0.02em] whitespace-nowrap transition ${
                   tab === id
                     ? 'border-[var(--color-brand-rose)] bg-[var(--color-brand-rose)] text-white shadow-xs'
                     : 'border-[var(--color-border)] bg-white text-[#282828] hover:bg-[var(--color-surface-alt)]'
@@ -1280,32 +1367,106 @@ export default function AdminDashboard() {
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{label}</span>
+                {badge !== null && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                      tab === id ? 'bg-white/20 text-white' : 'bg-[#f1f1f3] text-[#555]'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
 
-          <nav className="hidden gap-1 rounded-2xl border border-[var(--color-border)] bg-white p-2 shadow-xs lg:sticky lg:top-20 lg:flex lg:flex-col">
-            {adminTabs.map(([id, label, Icon]) => (
+          <nav
+            aria-label="Điều hướng quản trị"
+            className={`hidden flex-col gap-1 rounded-2xl border border-[#e5e5e7] bg-white shadow-xs lg:flex ${
+              navCollapsed ? 'items-center p-2' : 'p-2.5'
+            }`}
+          >
+            {adminTabs.map(({ id, label, Icon, badge }) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={`admin-tab-${id}`}
+                  title={navCollapsed ? `${label}${badge !== null ? ` (${badge})` : ''}` : undefined}
+                  aria-label={label}
+                  onClick={() => setTab(id)}
+                  className={`group relative flex items-center rounded-xl text-left text-xs font-semibold transition ${
+                    navCollapsed
+                      ? 'h-11 w-11 justify-center'
+                      : 'w-full justify-between gap-2 px-3 py-2.5'
+                  } ${
+                    active
+                      ? 'bg-[var(--color-brand-rose)] text-white shadow-xs'
+                      : 'text-[#333] hover:bg-[#f4f1f3] hover:text-[#1c1c1c]'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {!navCollapsed && <span className="truncate">{label}</span>}
+                  </span>
+                  {!navCollapsed && badge !== null && (
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        active ? 'bg-white/20 text-white' : 'bg-[#f1eff0] text-[#555]'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  )}
+                  {navCollapsed && badge !== null && (
+                    <span
+                      className={`pointer-events-none absolute top-1 right-1 h-2 w-2 rounded-full ${
+                        active ? 'bg-white' : 'bg-[var(--color-brand-rose)]'
+                      }`}
+                    />
+                  )}
+                  {navCollapsed && (
+                    <span className="pointer-events-none absolute left-full z-40 ml-2.5 hidden rounded-lg bg-[#1c1c1c] px-2.5 py-1.5 text-[11px] font-medium text-white shadow-lg whitespace-nowrap group-hover:block">
+                      {label}
+                      {badge !== null ? ` (${badge})` : ''}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            <div className={`mt-1 border-t border-[#efefef] pt-2 ${navCollapsed ? '' : 'w-full'}`}>
               <button
-                key={id}
                 type="button"
-                data-testid={`admin-tab-${id}`}
-                onClick={() => setTab(id)}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold tracking-[0.03em] whitespace-nowrap transition ${
-                  tab === id
-                    ? 'bg-[var(--color-brand-rose)] text-white shadow-xs'
-                    : 'text-[#282828] hover:bg-[var(--color-surface-alt)]'
+                onClick={toggleNavCollapsed}
+                title={navCollapsed ? 'Mở rộng menu (phím [)' : 'Thu gọn menu (phím [)'}
+                className={`flex items-center rounded-xl text-[11px] font-medium text-[#666] transition hover:bg-[#f4f1f3] hover:text-[#1c1c1c] ${
+                  navCollapsed
+                    ? 'h-10 w-11 justify-center'
+                    : 'w-full justify-between px-3 py-2'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{label}</span>
+                <span className="flex items-center gap-2">
+                  {navCollapsed ? (
+                    <PanelLeftOpen className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <PanelLeftClose className="h-4 w-4 shrink-0" />
+                  )}
+                  {!navCollapsed && <span>Thu gọn menu</span>}
+                </span>
+                {!navCollapsed && (
+                  <kbd className="rounded border border-[#dcdcdc] bg-[#fafafa] px-1.5 py-0.5 font-mono text-[10px] text-[#777]">
+                    [
+                  </kbd>
+                )}
               </button>
-            ))}
+            </div>
           </nav>
         </aside>
 
         {/* Nội dung chính */}
-        <main className="min-w-0 lg:col-span-10">
+        <main className="min-w-0 flex-1">
           {/* TAB 1: TỔNG QUAN */}
           {tab === 'overview' && (
             <div className="space-y-6">
@@ -1582,12 +1743,16 @@ export default function AdminDashboard() {
                   </button>
                 </div>
               </div>
-              <div className="grid min-w-0 gap-4 sm:gap-6 lg:grid-cols-12">
+              <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:gap-5">
                 {/* Danh sách sản phẩm + Bộ lọc + Thao tác hàng loạt */}
                 <div
                   className={`${
-                    hasOpenProductEditor ? 'hidden lg:block' : 'block'
-                  } min-w-0 rounded-xl border border-[var(--color-border)] bg-white p-4 lg:sticky lg:top-20 lg:self-start lg:col-span-5`}
+                    hasOpenProductEditor
+                      ? productFocusMode
+                        ? 'hidden'
+                        : 'hidden lg:block'
+                      : 'block'
+                  } min-w-0 rounded-2xl border border-[#e5e5e7] bg-white p-3.5 shadow-xs lg:sticky lg:top-[72px] lg:w-[295px] lg:shrink-0 xl:w-[320px]`}
                 >
                 <div className="flex items-center gap-2">
                   <input
@@ -1812,7 +1977,7 @@ export default function AdminDashboard() {
               <div
                 className={`${
                   hasOpenProductEditor ? 'block' : 'hidden lg:block'
-                } min-w-0 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:p-6 lg:col-span-7`}
+                } min-w-0 flex-1 rounded-2xl border border-[#e5e5e7] bg-white p-4 shadow-xs sm:p-6`}
               >
                 {hasOpenProductEditor && (
                   <button
@@ -1839,13 +2004,61 @@ export default function AdminDashboard() {
                     và ma trận tồn kho — hoặc bấm <strong>+ Thêm mới</strong> để đăng sản phẩm mới.
                   </div>
                 ) : (
-                  <div className="space-y-6">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfdfdf] pb-3">
-                      <h2 className="min-w-0 text-sm font-semibold tracking-[0.06em] uppercase">
-                        {isCreatingProduct
-                          ? 'Tạo sản phẩm mới'
-                          : `Chỉnh sửa: ${editingProduct?.title}`}
-                      </h2>
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ececee] pb-3.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setProductFocusMode((v) => !v)}
+                          title={
+                            productFocusMode
+                              ? 'Hiện lại danh sách sản phẩm bên trái'
+                              : 'Ẩn danh sách sản phẩm để sửa toàn màn hình'
+                          }
+                          className={`hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition lg:inline-flex ${
+                            productFocusMode
+                              ? 'border-[var(--color-brand-rose)] bg-[var(--color-canvas-blush)] text-[var(--color-brand-rose)]'
+                              : 'border-[#d8d8dc] bg-white text-[#444] hover:border-[#282828] hover:text-[#1c1c1c]'
+                          }`}
+                        >
+                          {productFocusMode ? (
+                            <>
+                              <Minimize2 className="h-3.5 w-3.5" /> Hiện DS SP
+                            </>
+                          ) : (
+                            <>
+                              <Maximize2 className="h-3.5 w-3.5" /> Mở rộng
+                            </>
+                          )}
+                        </button>
+                        {editingProduct && activeProductIndex >= 0 && (
+                          <div className="hidden items-center gap-1 lg:inline-flex">
+                            <button
+                              type="button"
+                              disabled={activeProductIndex <= 0}
+                              onClick={() => navigateAdjacentProduct(-1)}
+                              title="Sản phẩm trước"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#d8d8dc] bg-white text-[#444] hover:border-[#282828] disabled:opacity-35"
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={activeProductIndex >= filteredProducts.length - 1}
+                              onClick={() => navigateAdjacentProduct(1)}
+                              title="Sản phẩm tiếp theo"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#d8d8dc] bg-white text-[#444] hover:border-[#282828] disabled:opacity-35"
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                        <h2 className="min-w-0 truncate text-sm font-semibold tracking-[0.03em] text-[#1c1c1c]">
+                          {isCreatingProduct
+                            ? 'Tạo sản phẩm mới'
+                            : editingProduct?.title}
+                        </h2>
+                      </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
@@ -2054,14 +2267,21 @@ export default function AdminDashboard() {
                         </div>
                       </div>
 
-                      <button
-                        type="submit"
-                        data-testid="admin-save-product-btn"
-                        className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-[var(--color-btn-primary-bg)] px-6 text-xs font-semibold tracking-[0.1em] text-white uppercase whitespace-nowrap hover:opacity-90"
-                      >
-                        <Save className="h-4 w-4" />
-                        Lưu sản phẩm, SEO &amp; Thứ tự ảnh
-                      </button>
+                      <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e5e5e7] bg-white/95 px-4 py-2.5 shadow-md backdrop-blur">
+                        <span className="text-xs text-[#555]">
+                          {isCreatingProduct
+                            ? 'Đang tạo sản phẩm mới'
+                            : `Trạng thái: ${pStatus === 'active' ? 'Đang bán' : 'Bản nháp'} · ${pImages.length} ảnh`}
+                        </span>
+                        <button
+                          type="submit"
+                          data-testid="admin-save-product-btn"
+                          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--color-btn-primary-bg)] px-5 text-xs font-semibold tracking-[0.08em] text-white uppercase whitespace-nowrap hover:opacity-90"
+                        >
+                          <Save className="h-4 w-4" />
+                          Lưu sản phẩm, SEO &amp; Thứ tự ảnh
+                        </button>
+                      </div>
                     </form>
 
                     {/* Bảng Biến thể, Áp dụng hàng loạt & Trình sinh ma trận SKU */}

@@ -5,6 +5,7 @@ import { resolveCommerceRepository } from '../../../lib/repositories';
 import {
   adjustSapoInventoryForOrder,
   pullAllSapoInventoryToD1,
+  registerSapoWebhooks,
   testSapoConnection,
 } from '../../../lib/sapo/client';
 
@@ -48,6 +49,13 @@ export const POST: APIRoute = async ({ request }) => {
     if (action === 'pull_inventory') {
       const env = await getWorkerEnv();
       const result = await pullAllSapoInventoryToD1({ db: env.DB });
+      return json(result, result.ok ? 200 : 502);
+    }
+
+    if (action === 'register_webhooks') {
+      const env = await getWorkerEnv();
+      const siteUrl = (env.PUBLIC_SITE_URL ?? 'https://phamilash.com').trim().replace(/\/+$/, '');
+      const result = await registerSapoWebhooks(`${siteUrl}/api/webhooks/sapo`);
       return json(result, result.ok ? 200 : 502);
     }
 

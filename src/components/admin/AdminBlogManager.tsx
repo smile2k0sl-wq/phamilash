@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ExternalLink, ImagePlus, Loader2, Plus, RefreshCw, Save, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { ExternalLink, ImagePlus, Loader2, Maximize2, Minimize2, Plus, RefreshCw, Save, Search, Sparkles, Trash2, X } from 'lucide-react';
 import type { Product } from '../../lib/types';
 
 interface Props {
@@ -273,6 +273,7 @@ export default function AdminBlogManager({ products, onToast }: Props) {
   const [slugTouched, setSlugTouched] = useState(false);
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [mobileShowEditor, setMobileShowEditor] = useState(false);
+  const [focusEditor, setFocusEditor] = useState(false);
   const [productSearch, setProductSearch] = useState('');
 
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -643,9 +644,17 @@ export default function AdminBlogManager({ products, onToast }: Props) {
     'inline-flex h-9 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50';
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
+    <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start lg:gap-5">
       {/* ---------------- Left: post list ---------------- */}
-      <div className={`${mobileShowEditor ? 'hidden lg:block' : 'block'} min-w-0 space-y-3 lg:col-span-4`}>
+      <div
+        className={`${
+          mobileShowEditor
+            ? 'hidden'
+            : focusEditor
+              ? 'block lg:hidden'
+              : 'block'
+        } min-w-0 space-y-3 lg:sticky lg:top-[72px] lg:w-[300px] lg:shrink-0 xl:w-[320px]`}
+      >
         <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="min-w-0 flex-1 text-sm font-semibold text-slate-800">Bài viết ({articles.length})</h3>
@@ -752,14 +761,35 @@ export default function AdminBlogManager({ products, onToast }: Props) {
       </div>
 
       {/* ---------------- Right: editor ---------------- */}
-      <div className={`${mobileShowEditor ? 'block' : 'hidden lg:block'} min-w-0 space-y-4 lg:col-span-8`}>
-        <button
-          type="button"
-          onClick={() => setMobileShowEditor(false)}
-          className="lg:hidden inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 whitespace-nowrap hover:bg-slate-50"
-        >
-          ← Quay lại danh sách bài viết
-        </button>
+      <div className={`${mobileShowEditor ? 'block' : 'hidden lg:block'} min-w-0 flex-1 space-y-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileShowEditor(false)}
+            className="lg:hidden inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 whitespace-nowrap hover:bg-slate-50"
+          >
+            ← Quay lại danh sách bài viết
+          </button>
+          <button
+            type="button"
+            onClick={() => setFocusEditor((v) => !v)}
+            className={`hidden h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold whitespace-nowrap transition lg:inline-flex ${
+              focusEditor
+                ? 'border-[#8f3855] bg-[#faf1f4] text-[#8f3855]'
+                : 'border-slate-300 bg-white text-slate-700 hover:border-slate-500'
+            }`}
+          >
+            {focusEditor ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" /> Hiện danh sách bài viết
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" /> Mở rộng khung soạn thảo
+              </>
+            )}
+          </button>
+        </div>
 
         {/* AI Soạn bài Blog + FAQ GEO */}
         <div className="rounded-xl border border-[#8f3855]/25 bg-gradient-to-r from-[#fff5f8] via-white to-[#fff5f8] p-4 sm:p-5 space-y-2.5">

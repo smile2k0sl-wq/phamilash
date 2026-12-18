@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp, Plus, Save, Trash2, Wand2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Link2, Plus, Save, Trash2, Wand2 } from 'lucide-react';
 import type { Product } from '../../lib/types';
 
 type Variant = Product['variants'][number] & { sapoVariantId?: string | null; sapoSku?: string | null };
@@ -19,11 +19,11 @@ interface Props {
   onDeleteVariant: (id: string) => Promise<void>;
 }
 
-const input = 'h-10 w-full rounded-lg border border-slate-300 px-3.5 text-sm';
-const vndInput = 'h-10 w-full rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm text-amber-950 placeholder:text-amber-700/60 focus:border-amber-500 focus:outline-none';
-const cell = 'h-9 w-full rounded-lg border border-slate-300 px-2 text-sm';
-const vndCell = 'h-9 w-24 rounded-lg border border-amber-300 bg-amber-50 px-2 text-sm text-amber-950 placeholder:text-amber-700/60 focus:border-amber-500 focus:outline-none';
-const primary = 'h-10 rounded-lg bg-[#8f3855] px-4 text-sm font-semibold text-white whitespace-nowrap shrink-0 hover:opacity-90 disabled:opacity-50';
+const input = 'h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs sm:text-sm focus:border-[#8f3855] focus:outline-none';
+const vndInput = 'h-10 w-full rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs sm:text-sm text-amber-950 placeholder:text-amber-700/60 focus:border-amber-500 focus:outline-none';
+const cell = 'h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs focus:border-[#8f3855] focus:outline-none';
+const vndCell = 'h-8 w-20 rounded-lg border border-amber-300 bg-amber-50 px-2 text-xs text-amber-950 placeholder:text-amber-700/60 focus:border-amber-500 focus:outline-none';
+const primary = 'h-9 rounded-lg bg-[#8f3855] px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0 hover:opacity-90 disabled:opacity-50';
 
 const DEFAULT_FX_VND = 25400;
 function vndToUsdPair(vnd: number, discountPct = 40): { retailUsd: string; compareUsd: string } | null {
@@ -63,10 +63,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function VariantRow({
   v,
+  showSapoInputs,
   onSave,
   onDelete,
 }: {
   v: Variant;
+  showSapoInputs: boolean;
   onSave: Props['onQuickSaveVariant'];
   onDelete: Props['onDeleteVariant'];
 }) {
@@ -102,40 +104,35 @@ function VariantRow({
   };
 
   return (
-    <tr className="border-t border-slate-100">
-      <td className="min-w-[170px] px-2 py-1.5 font-mono text-xs">
-        <div className="font-semibold text-slate-800">{v.sku}</div>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {v.sapoVariantId && (
-            <span className="rounded-md bg-teal-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-teal-800">
-              Sapo ID: {v.sapoVariantId}
-            </span>
-          )}
-          {v.sapoSku && (
-            <span className="rounded-md bg-teal-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-teal-700">
-              SKU Sapo: {v.sapoSku}
-            </span>
-          )}
-        </div>
-        <div className="mt-1 grid grid-cols-2 gap-1">
-          <input
-            className="h-8 w-full rounded-lg border border-slate-300 px-2 font-sans text-[11px]"
-            placeholder="Sapo ID"
-            value={sapoId}
-            onChange={(e) => setSapoId(e.target.value)}
-          />
-          <input
-            className="h-8 w-full rounded-lg border border-slate-300 px-2 font-sans text-[11px]"
-            placeholder="SKU Sapo"
-            value={sapoSku}
-            onChange={(e) => setSapoSku(e.target.value)}
-          />
-        </div>
+    <tr className="border-t border-slate-100 transition hover:bg-[#fdfbfc]">
+      <td className="min-w-[155px] px-2.5 py-2 font-mono text-xs">
+        <div className="font-semibold text-slate-800 leading-tight">{v.sku}</div>
+        {(v.sapoVariantId || v.sapoSku) && (
+          <div className="mt-0.5 truncate font-sans text-[10px] font-medium text-teal-700">
+            Sapo: {[v.sapoVariantId, v.sapoSku].filter(Boolean).join(' · ')}
+          </div>
+        )}
+        {showSapoInputs && (
+          <div className="mt-1.5 grid grid-cols-2 gap-1">
+            <input
+              className="h-7 w-full rounded-md border border-slate-300 bg-white px-1.5 font-sans text-[11px]"
+              placeholder="Sapo ID"
+              value={sapoId}
+              onChange={(e) => setSapoId(e.target.value)}
+            />
+            <input
+              className="h-7 w-full rounded-md border border-slate-300 bg-white px-1.5 font-sans text-[11px]"
+              placeholder="SKU Sapo"
+              value={sapoSku}
+              onChange={(e) => setSapoSku(e.target.value)}
+            />
+          </div>
+        )}
       </td>
-      <td className="px-2 py-1.5 text-xs text-slate-600">
+      <td className="px-2 py-2 text-xs text-slate-600">
         {[v.dimension, v.curl, v.thickness, v.length].filter(Boolean).join(' / ') || '—'}
       </td>
-      <td className="w-24 px-1 py-1.5">
+      <td className="w-[88px] px-1 py-2">
         <input
           className={vndCell}
           inputMode="numeric"
@@ -145,26 +142,26 @@ function VariantRow({
           onChange={(e) => handleVndChange(e.target.value)}
         />
       </td>
-      <td className="w-24 px-1 py-1.5">
+      <td className="w-[84px] px-1 py-2">
         <input className={cell} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
       </td>
-      <td className="w-24 px-1 py-1.5">
+      <td className="w-[84px] px-1 py-2">
         <input className={cell} inputMode="decimal" value={compare} onChange={(e) => setCompare(e.target.value)} />
       </td>
-      <td className="w-20 px-1 py-1.5">
+      <td className="w-[68px] px-1 py-2">
         <input
-          className={`${cell} ${v.stockQuantity <= 0 ? 'border-red-300' : ''}`}
+          className={`${cell} ${v.stockQuantity <= 0 ? 'border-red-300 bg-red-50/40 text-red-700' : ''}`}
           inputMode="numeric"
           value={stock}
           onChange={(e) => setStock(e.target.value)}
         />
       </td>
-      <td className="whitespace-nowrap px-2 py-1.5 text-right">
+      <td className="whitespace-nowrap px-2 py-2 text-right">
         <button
           type="button"
           disabled={busy}
           onClick={() => void save()}
-          className="mr-1 inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-[#8f3855] px-3 text-xs font-semibold text-white whitespace-nowrap disabled:opacity-50"
+          className="mr-1 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[#8f3855] px-2.5 text-xs font-semibold text-white whitespace-nowrap hover:opacity-90 disabled:opacity-50"
         >
           <Save className="h-3.5 w-3.5" /> Lưu
         </button>
@@ -174,9 +171,9 @@ function VariantRow({
           onClick={() => {
             if (window.confirm(`Xóa biến thể ${v.sku}?`)) void onDelete(v.id);
           }}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-red-200 text-red-600"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 className="h-3.5 w-3.5" />
         </button>
       </td>
     </tr>
@@ -192,6 +189,8 @@ export default function AdminVariantMatrixManager({
 }: Props) {
   const [search, setSearch] = useState('');
   const [onlyOut, setOnlyOut] = useState(false);
+  const [showSapoInputs, setShowSapoInputs] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   const [bulkVnd, setBulkVnd] = useState('');
   const [bulkPrice, setBulkPrice] = useState('');
@@ -414,84 +413,113 @@ export default function AdminVariantMatrixManager({
         )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <h4 className="mb-3 text-sm font-semibold text-slate-800">Thêm nhanh 1 biến thể</h4>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 items-end">
-          <Field label="SKU">
-            <input className={input} value={qa.sku} onChange={(e) => setQa({ ...qa, sku: e.target.value })} />
-          </Field>
-          <Field label="Độ cong">
-            <input className={input} value={qa.curl} onChange={(e) => setQa({ ...qa, curl: e.target.value })} />
-          </Field>
-          <Field label="Độ dài">
-            <input className={input} value={qa.length} onChange={(e) => setQa({ ...qa, length: e.target.value })} />
-          </Field>
-          <Field label="VND → $">
-            <input
-              className={vndInput}
-              inputMode="numeric"
-              placeholder="VND"
-              value={qa.vnd}
-              onChange={(e) => {
-                const raw = e.target.value;
-                const pair = vndToUsdPair(parseVnd(raw));
-                setQa((prev) => ({
-                  ...prev,
-                  vnd: raw,
-                  ...(pair ? { price: pair.retailUsd, compare: pair.compareUsd } : {}),
-                }));
-              }}
-            />
-          </Field>
-          <Field label="Giá bán ($)">
-            <input className={input} inputMode="decimal" value={qa.price} onChange={(e) => setQa({ ...qa, price: e.target.value })} />
-          </Field>
-          <Field label="Giá gốc ($)">
-            <input className={input} inputMode="decimal" value={qa.compare} onChange={(e) => setQa({ ...qa, compare: e.target.value })} />
-          </Field>
-          <Field label="Tồn kho">
-            <input className={input} inputMode="numeric" value={qa.stock} onChange={(e) => setQa({ ...qa, stock: e.target.value })} />
-          </Field>
-        </div>
-        <div className="mt-3 flex justify-end">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void quickAdd()}
-            className={`${primary} inline-flex items-center justify-center gap-1.5`}
-          >
-            <Plus className="h-4 w-4" /> Thêm biến thể
-          </button>
-        </div>
+      <div className="rounded-xl border border-slate-200 bg-white">
+        <button
+          type="button"
+          onClick={() => setQuickAddOpen((o) => !o)}
+          className="flex w-full items-center gap-2 px-4 py-3 text-left text-xs font-semibold text-slate-800 hover:bg-slate-50"
+        >
+          <Plus className="h-4 w-4 text-[#8f3855]" />
+          <span className="flex-1">Thêm nhanh 1 biến thể lẻ</span>
+          {quickAddOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+        {quickAddOpen && (
+          <div className="border-t border-slate-100 p-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 items-end">
+              <Field label="SKU">
+                <input className={input} value={qa.sku} onChange={(e) => setQa({ ...qa, sku: e.target.value })} />
+              </Field>
+              <Field label="Độ cong">
+                <input className={input} value={qa.curl} onChange={(e) => setQa({ ...qa, curl: e.target.value })} />
+              </Field>
+              <Field label="Độ dài">
+                <input className={input} value={qa.length} onChange={(e) => setQa({ ...qa, length: e.target.value })} />
+              </Field>
+              <Field label="VND → $">
+                <input
+                  className={vndInput}
+                  inputMode="numeric"
+                  placeholder="VND"
+                  value={qa.vnd}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const pair = vndToUsdPair(parseVnd(raw));
+                    setQa((prev) => ({
+                      ...prev,
+                      vnd: raw,
+                      ...(pair ? { price: pair.retailUsd, compare: pair.compareUsd } : {}),
+                    }));
+                  }}
+                />
+              </Field>
+              <Field label="Giá bán ($)">
+                <input className={input} inputMode="decimal" value={qa.price} onChange={(e) => setQa({ ...qa, price: e.target.value })} />
+              </Field>
+              <Field label="Giá gốc ($)">
+                <input className={input} inputMode="decimal" value={qa.compare} onChange={(e) => setQa({ ...qa, compare: e.target.value })} />
+              </Field>
+              <Field label="Tồn kho">
+                <input className={input} inputMode="numeric" value={qa.stock} onChange={(e) => setQa({ ...qa, stock: e.target.value })} />
+              </Field>
+            </div>
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void quickAdd()}
+                className={`${primary} inline-flex items-center justify-center gap-1.5`}
+              >
+                <Plus className="h-4 w-4" /> Thêm biến thể
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-3">
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-100 bg-[#faf9fa] p-3">
           <input
-            className="h-10 min-w-[200px] flex-1 rounded-lg border border-slate-300 px-3.5 text-sm"
-            placeholder="Lọc theo SKU / độ cong / độ dài..."
+            className="h-9 min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-[#8f3855] focus:outline-none"
+            placeholder="Lọc theo SKU / độ cong / độ dài / mã Sapo..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={onlyOut} onChange={(e) => setOnlyOut(e.target.checked)} />
+          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700 whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={onlyOut}
+              onChange={(e) => setOnlyOut(e.target.checked)}
+              className="accent-[#8f3855]"
+            />
             Chỉ xem hết hàng
           </label>
-          <span className="text-xs text-slate-500">
-            Hiển thị {filtered.length}/{product.variants.length}
+          <button
+            type="button"
+            onClick={() => setShowSapoInputs((s) => !s)}
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition ${
+              showSapoInputs
+                ? 'border-teal-600 bg-teal-50 text-teal-800'
+                : 'border-slate-300 bg-white text-slate-700 hover:border-slate-500'
+            }`}
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            {showSapoInputs ? 'Ẩn ô sửa Sapo' : 'Sửa mã Sapo'}
+          </button>
+          <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+            {filtered.length}/{product.variants.length} SKU
           </span>
         </div>
-        <div className="max-h-[420px] overflow-x-auto overflow-y-auto">
-          <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="sticky top-0 bg-slate-50 text-xs text-slate-600">
+        <div className="max-h-[480px] overflow-x-auto overflow-y-auto">
+          <table className="w-full min-w-[680px] text-left text-xs">
+            <thead className="sticky top-0 z-10 bg-[#faf7f8] text-[11px] font-semibold uppercase tracking-[0.04em] text-slate-600 border-b border-slate-200">
               <tr>
-                <th className="px-2 py-2">SKU</th>
-                <th className="px-2 py-2">Thuộc tính</th>
-                <th className="px-2 py-2 whitespace-nowrap">VND → $</th>
-                <th className="px-2 py-2 whitespace-nowrap">Giá bán ($)</th>
-                <th className="px-2 py-2 whitespace-nowrap">Giá gốc ($)</th>
-                <th className="px-2 py-2 whitespace-nowrap">Tồn kho</th>
-                <th className="px-2 py-2 text-right whitespace-nowrap">Thao tác</th>
+                <th className="px-2.5 py-2.5">SKU / Sapo</th>
+                <th className="px-2 py-2.5">Thuộc tính</th>
+                <th className="px-1.5 py-2.5 whitespace-nowrap">VND → $</th>
+                <th className="px-1.5 py-2.5 whitespace-nowrap">Giá bán ($)</th>
+                <th className="px-1.5 py-2.5 whitespace-nowrap">Giá gốc ($)</th>
+                <th className="px-1.5 py-2.5 whitespace-nowrap">Tồn kho</th>
+                <th className="px-2 py-2.5 text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -506,6 +534,7 @@ export default function AdminVariantMatrixManager({
                   <VariantRow
                     key={`${v.id}-${v.priceUsdCents}-${v.compareAtPriceCents}-${v.stockQuantity}-${(v as Variant).sapoVariantId ?? ''}-${(v as Variant).sapoSku ?? ''}`}
                     v={v as Variant}
+                    showSapoInputs={showSapoInputs}
                     onSave={onQuickSaveVariant}
                     onDelete={onDeleteVariant}
                   />

@@ -87,8 +87,16 @@ export const POST: APIRoute = async ({ request }) => {
   const rawBody = await request.text();
   const env = await getWorkerEnv();
   const secret = (env.SAPO_WEBHOOK_SECRET || env.SAPO_API_SECRET || '').trim();
-  const topic = (request.headers.get('x-sapo-topic') ?? '').trim().toLowerCase();
-  const hmacHeader = request.headers.get('x-sapo-hmac-sha256');
+  const topic = (
+    request.headers.get('x-sapo-topic') ??
+    request.headers.get('x-bizweb-topic') ??
+    ''
+  )
+    .trim()
+    .toLowerCase();
+  const hmacHeader =
+    request.headers.get('x-sapo-hmac-sha256') ??
+    request.headers.get('x-bizweb-hmac-sha256');
 
   let signatureVerified = false;
   if (secret) {

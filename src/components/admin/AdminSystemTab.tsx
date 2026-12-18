@@ -40,7 +40,37 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
   const [csvResult, setCsvResult] = useState<CsvImportResult | null>(null);
   const [sapoTesting, setSapoTesting] = useState(false);
   const [sapoPulling, setSapoPulling] = useState(false);
+  const [sapoRegisteringWh, setSapoRegisteringWh] = useState(false);
   const [sapoStatusMsg, setSapoStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleSapoRegisterWebhooks = async () => {
+    setSapoRegisteringWh(true);
+    setSapoStatusMsg(null);
+    try {
+      const res = await fetch('/api/admin/sapo-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'register_webhooks' }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      const msg =
+        data.message ??
+        data.error ??
+        (res.ok ? 'Đã đăng ký Webhook tự động lên Sapo.' : 'Đăng ký Webhook thất bại.');
+      setSapoStatusMsg({ ok: Boolean(res.ok && data.ok), text: msg });
+      onToast(msg);
+    } catch {
+      const msg = 'Lỗi mạng khi đăng ký Webhook lên Sapo.';
+      setSapoStatusMsg({ ok: false, text: msg });
+      onToast(msg);
+    } finally {
+      setSapoRegisteringWh(false);
+    }
+  };
 
   const handleSapoTest = async () => {
     setSapoTesting(true);
@@ -492,7 +522,7 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
             <button
               type="button"
               onClick={() => void handleSapoTest()}
-              disabled={sapoTesting || sapoPulling}
+              disabled={sapoTesting || sapoPulling || sapoRegisteringWh}
               className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-ink)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] whitespace-nowrap hover:bg-[#1c1c1c] hover:text-white disabled:opacity-50"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -500,8 +530,17 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
             </button>
             <button
               type="button"
+              onClick={() => void handleSapoRegisterWebhooks()}
+              disabled={sapoRegisteringWh || sapoTesting || sapoPulling}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-brand-rose)] bg-[var(--color-canvas-blush)] px-3.5 text-xs font-semibold text-[var(--color-brand-rose)] whitespace-nowrap hover:bg-[var(--color-brand-rose)] hover:text-white disabled:opacity-50"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              {sapoRegisteringWh ? 'Đang đăng ký Webhook...' : 'Bật Webhook tự động lên Sapo'}
+            </button>
+            <button
+              type="button"
               onClick={() => void handleSapoPullInventory()}
-              disabled={sapoPulling || sapoTesting}
+              disabled={sapoPulling || sapoTesting || sapoRegisteringWh}
               className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--color-brand-rose)] px-4 text-xs font-semibold text-white whitespace-nowrap hover:bg-[var(--color-brand-rose-hover)] disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${sapoPulling ? 'animate-spin' : ''}`} />
