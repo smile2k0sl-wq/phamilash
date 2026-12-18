@@ -4,6 +4,7 @@ import {
   verifyTurnstileToken,
 } from '../../src/lib/security/turnstile';
 import {
+  adjustSapoInventoryForOrder,
   buildSapoOrderBody,
   pushOrderToSapo,
 } from '../../src/lib/sapo/client';
@@ -127,6 +128,48 @@ describe('Phase 5 Sapo Adapter', () => {
     expect(res.ok).toBe(true);
     expect(res.skipped).toBeUndefined();
     expect(res.sapoOrderId).toBe('882211');
+  });
+
+  it('deducts Sapo variant inventory WITHOUT creating any order (2-way inventory-only sync)', async () => {
+    const calls: Array<{ url: string; method: string; body?: string }> = [];
+    const mockFetch = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, method: init?.method ?? 'GET', body: init?.body as string | undefined });
+      if ((init?.method ?? 'GET') === 'GET') {
+        return new Response(
+          JSON.stringify({
+            variant: { id: 235154650, inventory_quantity: 50, inventory_management: 'bizweb' },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ variant: { id: 235154650, inventory_quantity: 44 } }), {
+        status: 200,
+      });
+    });
+
+    const res = await adjustSapoInventoryForOrder(
+      [{ sku: 'PMX-1', sapoVariantId: '235154650', sapoSku: 'PVN-4D', quantity: 6 }],
+      'deduct',
+      {
+        config: {
+          storeDomain: 'longmisaigon.mysapo.net',
+          apiKey: 'key123',
+          apiSecret: 'sec456',
+        },
+        fetchImpl: mockFetch as unknown as typeof fetch,
+      },
+    );
+
+    expect(res.ok).toBe(true);
+    expect(res.adjusted).toBe(1);
+    expect(res.details[0]?.previousQty).toBe(50);
+    expect(res.details[0]?.newQty).toBe(44);
+    expect(calls.some((c) => c.url.includes('/orders.json'))).toBe(false);
+    expect(calls[1]?.method).toBe('PUT');
+    expect(calls[1]?.url).toContain('/admin/variants/235154650.json');
+    expect(JSON.parse(calls[1]?.body ?? '{}')).toEqual({
+      variant: { id: 235154650, inventory_quantity: 44, inventory_management: 'bizweb' },
+    });
   });
 });
 

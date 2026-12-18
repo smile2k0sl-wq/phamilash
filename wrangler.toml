@@ -16,6 +16,7 @@ binding = "ASSETS"
 DATA_SOURCE = "d1"
 SITE_NAME = "Phami Lash"
 PUBLIC_SITE_URL = "https://phamilash.com"
+SAPO_STORE_DOMAIN = "longmisaigon.mysapo.net"
 
 [[d1_databases]]
 binding = "DB"

@@ -86,7 +86,7 @@ function extractVariantIds(payload: Record<string, unknown>): Array<string | num
 export const POST: APIRoute = async ({ request }) => {
   const rawBody = await request.text();
   const env = await getWorkerEnv();
-  const secret = (env.SAPO_API_SECRET ?? '').trim();
+  const secret = (env.SAPO_WEBHOOK_SECRET || env.SAPO_API_SECRET || '').trim();
   const topic = (request.headers.get('x-sapo-topic') ?? '').trim().toLowerCase();
   const hmacHeader = request.headers.get('x-sapo-hmac-sha256');
 

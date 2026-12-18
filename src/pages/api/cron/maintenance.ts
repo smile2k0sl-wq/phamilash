@@ -2,6 +2,7 @@
 import type { APIRoute } from 'astro';
 import { getWorkerEnv } from '../../../lib/env';
 import { runD1MaintenanceCleanup } from '../../../lib/maintenance/cleanup';
+import { pullAllSapoInventoryToD1 } from '../../../lib/sapo/client';
 import { applyLiveFxRates } from '../../../lib/utils/currency';
 
 export const prerender = false;
@@ -82,13 +83,23 @@ const handle: APIRoute = async ({ request }) => {
     return json({ ok: false, error: 'Unauthorized.' }, 401);
   }
 
-  const [cleanup, fxRefreshed, pendingRestockAlerts] = await Promise.all([
+  const [cleanup, fxRefreshed, pendingRestockAlerts, sapoInventorySync] = await Promise.all([
     runD1MaintenanceCleanup(),
     refreshLiveUsdFxRates(),
     countPendingRestockAlerts(env.DB),
+    pullAllSapoInventoryToD1({ db: env.DB }).catch((err) => ({
+      ok: false,
+      skipped: false,
+      pagesFetched: 0,
+      sapoVariantsSeen: 0,
+      matchedInD1: 0,
+      stockUpdated: 0,
+      unchanged: 0,
+      message: err instanceof Error ? err.message : 'Sapo inventory pull failed.',
+    })),
   ]);
 
-  return json({ ok: true, cleanup, fxRefreshed, pendingRestockAlerts });
+  return json({ ok: true, cleanup, fxRefreshed, pendingRestockAlerts, sapoInventorySync });
 };
 
 export const GET = handle;

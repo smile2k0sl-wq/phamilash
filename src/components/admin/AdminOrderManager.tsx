@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Copy, Download, Printer, Save, Send } from 'lucide-react';
+import { Copy, Download, Printer, RefreshCw, Save } from 'lucide-react';
 import type { AdminOrder } from '../../lib/repositories/types';
 import { openLuxuryPhamiLashInvoice } from '../../lib/utils/invoice-template';
 
@@ -154,7 +154,15 @@ function OrderCard({
           {STATUS_LABEL[order.fulfillmentStatus]}
         </span>
         {order.sapoOrderId && (
-          <span className="rounded-md bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">Sapo: {order.sapoOrderId}</span>
+          <span className="rounded-md bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">
+            {order.sapoOrderId === 'STOCK-SYNCED'
+              ? 'Kho Sapo: Đã trừ'
+              : order.sapoOrderId === 'STOCK-RESTOCKED'
+                ? 'Kho Sapo: Đã hoàn tồn'
+                : order.sapoOrderId === 'STOCK-PARTIAL'
+                  ? 'Kho Sapo: Trừ 1 phần'
+                  : `Sapo: ${order.sapoOrderId}`}
+          </span>
         )}
         <span className="ml-auto text-lg font-bold text-[#8f3855]">{money(order.totalCents)}</span>
       </div>
@@ -235,12 +243,29 @@ function OrderCard({
             <button
               type="button"
               disabled={busy}
-              onClick={() =>
-                void call('/api/admin/bulk', 'POST', { action: 'sapo_retry_order', orderId: order.id }, 'Đã đẩy đơn sang Sapo.')
-              }
+              onClick={() => {
+                const isRestock = order.sapoOrderId === 'STOCK-SYNCED' || status === 'cancelled';
+                const confirmMsg = isRestock
+                  ? `Cộng hoàn lại tồn kho các mã trong đơn #${order.orderNumber} lên Sapo (không tạo đơn)?`
+                  : `Trừ tồn kho các mã trong đơn #${order.orderNumber} trên Sapo (chỉ trừ kho, không tạo đơn)?`;
+                if (!window.confirm(confirmMsg)) return;
+                void call(
+                  '/api/admin/sapo-sync',
+                  'POST',
+                  {
+                    action: 'adjust_order_stock',
+                    orderId: order.id,
+                    direction: isRestock ? 'restock' : 'deduct',
+                  },
+                  isRestock ? 'Đã hoàn tồn kho lên Sapo.' : 'Đã trừ tồn kho trên Sapo.',
+                );
+              }}
               className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#8f3855] px-3 text-xs font-semibold text-[#8f3855] whitespace-nowrap hover:bg-[#8f3855]/5 disabled:opacity-50"
             >
-              <Send className="h-4 w-4 shrink-0" /> Đẩy đơn Sapo
+              <RefreshCw className="h-4 w-4 shrink-0" />{' '}
+              {order.sapoOrderId === 'STOCK-SYNCED' || status === 'cancelled'
+                ? 'Hoàn kho Sapo'
+                : 'Trừ kho Sapo'}
             </button>
           </div>
         </div>

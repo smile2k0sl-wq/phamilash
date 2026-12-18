@@ -38,6 +38,68 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
   const [lastCleanup, setLastCleanup] = useState<MaintenanceCleanupResult | null>(null);
   const [csvBusy, setCsvBusy] = useState(false);
   const [csvResult, setCsvResult] = useState<CsvImportResult | null>(null);
+  const [sapoTesting, setSapoTesting] = useState(false);
+  const [sapoPulling, setSapoPulling] = useState(false);
+  const [sapoStatusMsg, setSapoStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handleSapoTest = async () => {
+    setSapoTesting(true);
+    setSapoStatusMsg(null);
+    try {
+      const res = await fetch('/api/admin/sapo-sync');
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        locations?: Array<{ id: number; name: string }>;
+      };
+      const locInfo =
+        data.locations && data.locations.length > 0
+          ? ` · Chi nhánh: ${data.locations.map((l) => l.name).join(', ')}`
+          : '';
+      const msg = `${data.message ?? (res.ok ? 'Kết nối Sapo thành công.' : 'Không kết nối được Sapo.')}${locInfo}`;
+      setSapoStatusMsg({ ok: Boolean(res.ok && data.ok), text: msg });
+      onToast(msg);
+    } catch {
+      const msg = 'Lỗi mạng khi kiểm tra kết nối Sapo.';
+      setSapoStatusMsg({ ok: false, text: msg });
+      onToast(msg);
+    } finally {
+      setSapoTesting(false);
+    }
+  };
+
+  const handleSapoPullInventory = async () => {
+    if (
+      !window.confirm(
+        'Kéo tồn kho mới nhất của toàn bộ 3.215 SKU từ Sapo về web? Hệ thống CHỈ cập nhật số tồn kho, giữ nguyên 100% Tên EN, Giá USD, Ảnh và Mô tả SEO.',
+      )
+    ) {
+      return;
+    }
+    setSapoPulling(true);
+    setSapoStatusMsg(null);
+    try {
+      const res = await fetch('/api/admin/sapo-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'pull_inventory' }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      const msg = data.message ?? data.error ?? (res.ok ? 'Đã đồng bộ tồn kho từ Sapo.' : 'Đồng bộ thất bại.');
+      setSapoStatusMsg({ ok: Boolean(res.ok && data.ok), text: msg });
+      onToast(msg);
+    } catch {
+      const msg = 'Lỗi mạng khi đồng bộ tồn kho từ Sapo.';
+      setSapoStatusMsg({ ok: false, text: msg });
+      onToast(msg);
+    } finally {
+      setSapoPulling(false);
+    }
+  };
 
   const handleCsvUpload = async (file: File | undefined) => {
     if (!file) return;
@@ -221,11 +283,11 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
       secretHint: 'GEMINI_API_KEY (tùy chọn) hoặc Cloudflare Workers AI Free binding [ai]',
     },
     {
-      label: 'Đồng bộ kho & đơn hàng Sapo POS (Phase 6)',
+      label: 'Đồng bộ kho & danh mục 2 chiều Sapo (KHÔNG tạo đơn)',
       ready: Boolean(integrations?.sapoConfigured),
       detail: integrations?.sapoConfigured
-        ? 'Adapter Sapo đã nhận đủ thông tin kết nối'
-        : 'Tùy chọn sau Go-Live — hiện chạy chế độ an toàn chưa kết nối',
+        ? 'Đã kết nối Sapo — Tự trừ kho ngược khi có đơn web & nhận Webhook tồn kho tự động (không đẩy đơn làm loạn đơn sàn)'
+        : 'Chờ nạp khóa SAPO_API_KEY & SAPO_API_SECRET',
       secretHint: 'SAPO_STORE_DOMAIN, SAPO_API_KEY, SAPO_API_SECRET',
     },
   ];
@@ -410,23 +472,55 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
         )}
       </div>
 
-      {/* Smart Sapo Catalog Sync (Auto Webhook) */}
+      {/* Smart Sapo 2-Way Inventory-Only Sync */}
       <div className="rounded-xl border border-[var(--color-border)] bg-white p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] pb-4">
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.1em] text-[#1c1c1c] uppercase">
               <Link2 className="h-4 w-4 text-[var(--color-brand-rose)]" />
-              <span>Đồng bộ Danh mục Thông minh từ Sapo (Webhook tự động)</span>
+              <span>Đồng bộ Kho &amp; Danh mục 2 chiều với Sapo (KHÔNG tạo đơn)</span>
             </div>
             <p className="mt-1 text-xs text-[#666]">
-              Dán đường dẫn Webhook dưới đây vào trang quản trị Sapo (sự kiện:{' '}
+              Hoạt động <strong>100% tự động</strong>: Web có đơn → tự trừ tồn kho ngược lên Sapo (không tạo đơn); Sapo bán sàn/nhập kho → tự bắn Webhook về web (sự kiện:{' '}
               <code className="font-mono text-[11px] text-[#1c1c1c]">products/create</code>,{' '}
               <code className="font-mono text-[11px] text-[#1c1c1c]">products/update</code>,{' '}
               <code className="font-mono text-[11px] text-[#1c1c1c]">products/delete</code>,{' '}
               <code className="font-mono text-[11px] text-[#1c1c1c]">inventory_levels/update</code>).
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSapoTest()}
+              disabled={sapoTesting || sapoPulling}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-ink)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] whitespace-nowrap hover:bg-[#1c1c1c] hover:text-white disabled:opacity-50"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {sapoTesting ? 'Đang kiểm tra...' : 'Kiểm tra kết nối Sapo'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSapoPullInventory()}
+              disabled={sapoPulling || sapoTesting}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--color-brand-rose)] px-4 text-xs font-semibold text-white whitespace-nowrap hover:bg-[var(--color-brand-rose-hover)] disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${sapoPulling ? 'animate-spin' : ''}`} />
+              {sapoPulling ? 'Đang kéo tồn kho...' : 'Đối soát tồn kho từ Sapo ngay'}
+            </button>
+          </div>
         </div>
+
+        {sapoStatusMsg && (
+          <div
+            className={`mt-4 rounded-xl border px-4 py-3 text-xs ${
+              sapoStatusMsg.ok
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-red-200 bg-red-50 text-red-900'
+            }`}
+          >
+            {sapoStatusMsg.text}
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <div className="flex h-10 min-w-[260px] flex-1 items-center rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-alt)]/60 px-3.5 font-mono text-xs text-[#1c1c1c]">

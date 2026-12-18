@@ -37,3 +37,51 @@ export interface SapoInventoryItem {
   available: number;
   sapoVariantId?: string;
 }
+
+export interface SapoInventoryAdjustLine {
+  variantId?: string;
+  sku: string;
+  sapoVariantId?: string | null;
+  sapoSku?: string | null;
+  quantity: number;
+}
+
+export interface SapoInventoryAdjustDetail {
+  sku: string;
+  sapoVariantId: string;
+  previousQty?: number;
+  newQty?: number;
+  ok: boolean;
+  method?: 'variant_put' | 'inventory_levels_adjust';
+  error?: string;
+}
+
+export interface SapoInventoryAdjustResult {
+  ok: boolean;
+  skipped?: boolean;
+  direction: 'deduct' | 'restock';
+  adjusted: number;
+  failed: number;
+  details: SapoInventoryAdjustDetail[];
+  message: string;
+}
+
+export interface SapoConnectionStatus {
+  ok: boolean;
+  skipped?: boolean;
+  storeDomain?: string;
+  productCount?: number;
+  locations?: Array<{ id: number; name: string }>;
+  message: string;
+}
+
+export interface SapoFullPullResult {
+  ok: boolean;
+  skipped?: boolean;
+  pagesFetched: number;
+  sapoVariantsSeen: number;
+  matchedInD1: number;
+  stockUpdated: number;
+  unchanged: number;
+  message: string;
+}

@@ -1,7 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getWorkerEnv } from '../../../lib/env';
 import { resolveCommerceRepository } from '../../../lib/repositories';
-import { pushOrderToSapo } from '../../../lib/sapo/client';
 
 const MAX_COMBOS = 150;
 
@@ -294,51 +293,14 @@ export const POST: APIRoute = async ({ request }) => {
       }
 
       case 'sapo_retry_order': {
-        const orderId = String(body.orderId ?? '');
-        const order = (await repo.getOrders()).find((o) => o.id === orderId);
-        if (!order) return json({ ok: false, error: 'Order not found.' }, 404);
-
-        const allProducts = await repo.getAllProductsAdmin();
-        const variantById = new Map(
-          allProducts.flatMap((p) => p.variants.map((v) => [v.id, v] as const)),
+        return json(
+          {
+            ok: false,
+            error:
+              'Chế độ đồng bộ Sapo hiện chỉ đồng bộ tồn kho 2 chiều (không tạo đơn trên Sapo). Hãy dùng /api/admin/sapo-sync để trừ hoặc hoàn tồn kho.',
+          },
+          410,
         );
-
-        const res = await pushOrderToSapo({
-          orderNumber: order.orderNumber,
-          customerEmail: order.customerEmail,
-          customerName: order.customerName,
-          shippingAddress: Object.values(order.shippingAddress ?? {})
-            .filter(Boolean)
-            .join(', '),
-          currency: 'USD',
-          totalUsd: order.totalCents / 100,
-          note: order.orderNote,
-          lines: order.items.map((i) => {
-            const variant = variantById.get(i.variantId);
-            return {
-              sku: i.sku,
-              title: i.titleSnapshot,
-              variantTitle: i.variantSnapshot,
-              quantity: i.quantity,
-              unitPriceUsd: i.unitPriceCents / 100,
-              sapoVariantId: variant?.sapoVariantId ?? null,
-              sapoSku: variant?.sapoSku ?? null,
-            };
-          }),
-        });
-
-        if (res.sapoOrderId && env.DB) {
-          await env.DB
-            .prepare('UPDATE orders SET sapo_order_id = ? WHERE id = ?')
-            .bind(res.sapoOrderId, order.id)
-            .run();
-        }
-        return json({
-          ok: res.ok,
-          skipped: res.skipped,
-          sapoOrderId: res.sapoOrderId,
-          error: res.ok ? undefined : res.message,
-        });
       }
 
       case 'campaign_discount': {

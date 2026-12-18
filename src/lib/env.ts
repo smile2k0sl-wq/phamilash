@@ -31,6 +31,7 @@ export interface CloudflareWorkerEnv {
   SAPO_STORE_DOMAIN?: string;
   SAPO_API_KEY?: string;
   SAPO_API_SECRET?: string;
+  SAPO_WEBHOOK_SECRET?: string;
   // Admin passcode login fallback & scheduled-job secret
   ADMIN_ACCESS_PASSCODE?: string;
   CRON_SECRET?: string;
@@ -57,6 +58,7 @@ function readOptionalPhaseEnv(cfEnv: EnvLike, pEnv: EnvLike) {
     SAPO_STORE_DOMAIN: pick('SAPO_STORE_DOMAIN'),
     SAPO_API_KEY: pick('SAPO_API_KEY'),
     SAPO_API_SECRET: pick('SAPO_API_SECRET'),
+    SAPO_WEBHOOK_SECRET: pick('SAPO_WEBHOOK_SECRET'),
     ADMIN_ACCESS_PASSCODE: pick('ADMIN_ACCESS_PASSCODE'),
     CRON_SECRET: pick('CRON_SECRET'),
     GEMINI_API_KEY: pick('GEMINI_API_KEY'),

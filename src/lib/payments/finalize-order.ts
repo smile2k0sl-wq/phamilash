@@ -9,17 +9,20 @@ import {
   type ServerTrackingInput,
 } from '../tracking/server';
 import { createTrackingEventId } from '../tracking/events';
+import { adjustSapoInventoryForOrder } from '../sapo/client';
 
 export interface FinalizeOrderResult {
   ok: boolean;
   alreadyProcessed: boolean;
   order: AdminOrder | null;
   email: EmailDispatchResult | null;
+  sapoStockAdjusted?: number;
 }
 
 /**
  * Idempotent payment finalizer shared by Return URL captures AND PayPal/Stripe Webhooks.
- * Guarantees stock is decremented and Resend email is sent AT MOST ONCE per order.
+ * Guarantees stock is decremented (both in D1 and 2-way Inventory-Only on Sapo, WITHOUT creating Sapo orders)
+ * and Resend email is sent AT MOST ONCE per order.
  */
 export async function markOrderPaidIdempotent(params: {
   repo: CommerceRepository;
@@ -41,6 +44,58 @@ export async function markOrderPaidIdempotent(params: {
 
   if (!transitioned) {
     return { ok: true, alreadyProcessed: true, order, email: null };
+  }
+
+  // Exact-once 2-way Sapo Inventory Deduction (NO Sapo order creation — prevents mixing with Shopee/TikTok/POS orders).
+  let sapoStockAdjusted = 0;
+  try {
+    if (params.env.DB && params.env.SAPO_API_KEY && params.env.SAPO_API_SECRET && params.env.SAPO_STORE_DOMAIN) {
+      const variantIds = Array.from(new Set(order.items.map((i) => i.variantId).filter(Boolean)));
+      const sapoMap = new Map<string, { sapoVariantId: string | null; sapoSku: string | null }>();
+      if (variantIds.length > 0) {
+        const placeholders = variantIds.map(() => '?').join(',');
+        const rows = await params.env.DB
+          .prepare(
+            `SELECT id, sapo_variant_id, sapo_sku FROM product_variants WHERE id IN (${placeholders})`,
+          )
+          .bind(...variantIds)
+          .all<{ id: string; sapo_variant_id: string | null; sapo_sku: string | null }>();
+        for (const r of rows.results ?? []) {
+          sapoMap.set(r.id, { sapoVariantId: r.sapo_variant_id, sapoSku: r.sapo_sku });
+        }
+      }
+
+      const sapoRes = await adjustSapoInventoryForOrder(
+        order.items.map((item) => {
+          const mapped = sapoMap.get(item.variantId);
+          return {
+            variantId: item.variantId,
+            sku: item.sku,
+            sapoVariantId: mapped?.sapoVariantId ?? null,
+            sapoSku: mapped?.sapoSku ?? null,
+            quantity: item.quantity,
+          };
+        }),
+        'deduct',
+        {
+          config: {
+            storeDomain: params.env.SAPO_STORE_DOMAIN,
+            apiKey: params.env.SAPO_API_KEY,
+            apiSecret: params.env.SAPO_API_SECRET,
+          },
+        },
+      );
+      sapoStockAdjusted = sapoRes.adjusted;
+      if (!sapoRes.skipped && sapoRes.adjusted > 0) {
+        const marker = sapoRes.failed === 0 ? 'STOCK-SYNCED' : 'STOCK-PARTIAL';
+        await params.env.DB
+          .prepare('UPDATE orders SET sapo_order_id = ? WHERE id = ?')
+          .bind(marker, order.id)
+          .run();
+      }
+    }
+  } catch {
+    /* Sapo stock sync is best-effort and must never block customer order confirmation */
   }
 
   const dispatch = params.emailDispatcher ?? sendOrderConfirmationEmail;
@@ -76,5 +131,6 @@ export async function markOrderPaidIdempotent(params: {
     alreadyProcessed: false,
     order,
     email,
+    sapoStockAdjusted,
   };
 }
