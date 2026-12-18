@@ -1,5 +1,11 @@
 import type { CloudflareWorkerEnv } from '../env';
 import type { AdminOrder } from '../repositories/types';
+import type {
+  GatewayCheckoutSession,
+  GatewayCreateCheckoutContext,
+  GatewayPublicStatus,
+  PaymentGatewayAdapter,
+} from './types';
 
 function getPayPalBaseUrl(env: CloudflareWorkerEnv): string {
   return (env.PAYPAL_ENV ?? 'sandbox').toLowerCase() === 'live'
@@ -7,8 +13,31 @@ function getPayPalBaseUrl(env: CloudflareWorkerEnv): string {
     : 'https://api-m.sandbox.paypal.com';
 }
 
+export function isPayPalEnabled(env: CloudflareWorkerEnv): boolean {
+  return (env.PAYPAL_ENABLED ?? 'false').trim().toLowerCase() === 'true';
+}
+
 export function isPayPalConfigured(env: CloudflareWorkerEnv): boolean {
   return Boolean(env.PAYPAL_CLIENT_ID?.trim() && env.PAYPAL_CLIENT_SECRET?.trim());
+}
+
+/**
+ * Builds the official PayPal JS SDK URL configured to preserve Guest Debit/Credit Card checkout.
+ * Note: `card` is intentionally NEVER added to `disable-funding`. PayPal still applies its own
+ * dynamic risk, cookie, region, and currency eligibility checks per shopper session.
+ */
+export function buildPayPalJsSdkUrl(
+  clientId: string,
+  currency: 'USD' = 'USD',
+): string {
+  const params = new URLSearchParams({
+    'client-id': clientId.trim(),
+    currency,
+    intent: 'capture',
+    components: 'buttons',
+    'enable-funding': 'card,paylater',
+  });
+  return `https://www.paypal.com/sdk/js?${params.toString()}`;
 }
 
 async function getPayPalAccessToken(env: CloudflareWorkerEnv): Promise<string> {
@@ -84,12 +113,19 @@ export async function createPayPalCheckoutOrder(
         })),
       },
     ],
-    application_context: {
-      brand_name: 'Phami Lash',
-      landing_page: 'LOGIN',
-      user_action: 'PAY_NOW',
-      return_url: `${siteOrigin}/checkout/return?provider=paypal&order=${encodeURIComponent(order.orderNumber)}`,
-      cancel_url: `${siteOrigin}/checkout/cancel?provider=paypal&order=${encodeURIComponent(order.orderNumber)}`,
+    payment_source: {
+      paypal: {
+        experience_context: {
+          brand_name: 'Phami Lash',
+          // Prioritize Guest Checkout (Debit or Credit Card) for shoppers without a PayPal account.
+          // Merchant must also enable "PayPal account optional: On" in PayPal Business Dashboard.
+          landing_page: 'GUEST_CHECKOUT',
+          user_action: 'PAY_NOW',
+          shipping_preference: 'NO_SHIPPING',
+          return_url: `${siteOrigin}/checkout/return?provider=paypal&order=${encodeURIComponent(order.orderNumber)}`,
+          cancel_url: `${siteOrigin}/checkout/cancel?provider=paypal&order=${encodeURIComponent(order.orderNumber)}`,
+        },
+      },
     },
   };
 
@@ -217,3 +253,60 @@ export async function verifyPayPalWebhookSignature(
   const data = (await res.json()) as { verification_status?: string };
   return data.verification_status === 'SUCCESS';
 }
+
+export const payPalGatewayAdapter: PaymentGatewayAdapter = {
+  provider: 'paypal',
+
+  isEnabled(env: CloudflareWorkerEnv): boolean {
+    return isPayPalEnabled(env);
+  },
+
+  isConfigured(env: CloudflareWorkerEnv): boolean {
+    return isPayPalConfigured(env);
+  },
+
+  getPublicStatus(env: CloudflareWorkerEnv): GatewayPublicStatus {
+    const enabled = isPayPalEnabled(env);
+    const configured = isPayPalConfigured(env);
+    let mode: GatewayPublicStatus['mode'] = 'disabled';
+    if (enabled) {
+      if (!configured) {
+        mode = 'unconfigured';
+      } else {
+        mode =
+          (env.PAYPAL_ENV ?? 'sandbox').trim().toLowerCase() === 'live'
+            ? 'live'
+            : 'sandbox';
+      }
+    }
+    return {
+      provider: 'paypal',
+      enabled,
+      configured,
+      ready: enabled && configured,
+      mode,
+      settlementCurrency: 'USD',
+      guestCardSupported: true,
+    };
+  },
+
+  async createHostedCheckout(
+    ctx: GatewayCreateCheckoutContext,
+  ): Promise<GatewayCheckoutSession> {
+    if (!isPayPalEnabled(ctx.env)) {
+      throw new Error('GATEWAY_DISABLED: PayPal is currently disabled.');
+    }
+    if (!isPayPalConfigured(ctx.env)) {
+      throw new Error('GATEWAY_UNCONFIGURED: PayPal credentials are not configured.');
+    }
+    const created = await createPayPalCheckoutOrder(ctx.env, ctx.order, ctx.siteOrigin);
+    return {
+      provider: 'paypal',
+      gatewayOrderRef: created.paypalOrderId,
+      redirectUrl: created.approvalUrl,
+      settlementCurrency: 'USD',
+      settlementAmountMinor: ctx.order.totalCents,
+      settlementFxRate: 1,
+    };
+  },
+};

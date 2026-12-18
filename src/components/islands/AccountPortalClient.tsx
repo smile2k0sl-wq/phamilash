@@ -246,7 +246,7 @@ export default function AccountPortalClient() {
               {orders.length}
             </div>
             <div className="mt-1 text-xs font-light text-[var(--color-muted)]">
-              Synced live with Cloudflare D1 order ledger
+              Live studio order history &amp; rewards
             </div>
           </div>
           <div className="rounded-2xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-sm)]">

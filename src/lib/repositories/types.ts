@@ -39,9 +39,16 @@ export interface AdminOrder {
   shippingCents: number;
   discountCents: number;
   totalCents: number;
-  paymentProvider: 'paypal' | 'stripe' | 'mock';
+  paymentProvider: 'paypal' | 'stripe' | 'onepay' | 'inquiry' | 'mock';
   paymentIntentId: string | null;
-  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
+  gatewayOrderRef?: string | null;
+  settlementCurrency?: 'USD' | 'VND';
+  settlementAmountMinor?: number;
+  settlementFxRate?: number;
+  consentAcceptedAt?: string | null;
+  marketingOptIn?: boolean;
+  piiAnonymizedAt?: string | null;
+  paymentStatus: 'pending' | 'pending_inquiry' | 'paid' | 'failed' | 'refunded';
   fulfillmentStatus: 'unfulfilled' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
   sapoOrderId: string | null;
   trackingNumber: string | null;
@@ -115,9 +122,15 @@ export interface CreateOrderInput {
   shippingCents: number;
   discountCents: number;
   totalCents: number;
-  paymentProvider: 'paypal' | 'stripe' | 'mock';
-  initialPaymentStatus?: 'pending' | 'paid';
+  paymentProvider: 'paypal' | 'stripe' | 'onepay' | 'inquiry' | 'mock';
+  initialPaymentStatus?: 'pending' | 'pending_inquiry' | 'paid';
   paymentIntentId?: string | null;
+  gatewayOrderRef?: string | null;
+  settlementCurrency?: 'USD' | 'VND';
+  settlementAmountMinor?: number;
+  settlementFxRate?: number;
+  consentAcceptedAt?: string | null;
+  marketingOptIn?: boolean;
   items: Array<{
     variantId: string;
     sku: string;

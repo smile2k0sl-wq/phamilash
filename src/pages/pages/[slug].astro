@@ -104,62 +104,109 @@ const POLICIES: Record<string, PolicyDoc> = {
   },
   'privacy-policy': {
     slug: 'privacy-policy',
-    title: 'Privacy Policy',
+    title: 'Privacy Policy & Data Protection',
     updated: 'December 2026',
     sections: [
       {
         heading: '1. Data Controller & Legal Entity',
-        body: `This Privacy Policy explains how ${LEGAL_ENTITY.brandName} collects, uses, and protects your personal information. ${ENTITY_BLOCK}`,
+        body: `This Privacy Policy explains how ${LEGAL_ENTITY.brandName} (${LEGAL_ENTITY.domain}) collects, uses, transfers, retains, and safeguards personal data in accordance with applicable Vietnamese personal data protection standards and international e-commerce privacy principles. ${ENTITY_BLOCK} Dedicated Privacy Contact: ${LEGAL_ENTITY.privacyEmail}.`,
       },
       {
-        heading: '2. Information We Collect & Purpose of Use',
-        body: 'We collect only the information required to process and deliver your order: full name, studio name, shipping address, email address, phone number (for courier delivery), and order notes. Back-in-stock alerts and newsletter subscriptions are strictly opt-in. Data is retained only as long as necessary for fulfillment, warranty, and statutory accounting compliance.',
+        heading: '2. Personal Data We Collect (Data Minimization)',
+        body: 'We collect only the minimum personal information strictly necessary to fulfill orders, verify delivery, prevent fraud, and support your requests: full name or studio name, email address, shipping address, destination country, optional phone number for carrier delivery notifications, and order notes. We do NOT request national ID numbers (CCCD/passport), date of birth, or unrelated sensitive personal data.',
       },
       {
-        heading: '3. Parties With Access to Personal Data',
-        body: 'Your delivery information is shared strictly with contracted logistics carriers (DHL, FedEx, USPS, national postal partners) and PCI-DSS payment processors (PayPal, Stripe) solely to complete payment and deliver your parcel. We never sell or rent customer lists to third parties.',
+        heading: '3. Purposes of Processing & Legal Basis / Consent',
+        body: 'Personal data is processed strictly for: (a) order processing, fulfillment, customs documentation, and delivery tracking (contract performance); (b) fraud prevention, server security, and statutory tax/accounting compliance (legitimate interest and legal obligation); and (c) optional newsletter updates, back-in-stock notifications, or analytics/advertising cookies strictly upon your explicit opt-in consent, which you may withdraw at any time.',
       },
       {
-        heading: '4. Payment Security (Zero Card Storage)',
-        body: 'We never store raw credit card numbers or CVV codes on our servers. All online transactions are processed via PCI-DSS certified hosted providers (PayPal Checkout and Stripe Checkout) using encrypted HTTPS connections.',
+        heading: '4. Categories of Third-Party Data Processors',
+        body: 'We never sell or rent your personal data. Where necessary to operate the storefront, limited data is processed by vetted third-party categories: (1) Cloud hosting and edge security infrastructure (Cloudflare); (2) PCI-DSS certified hosted payment gateways when enabled (PayPal, OnePAY, Stripe); (3) International shipping and customs carriers (DHL, FedEx, USPS, national postal partners); and (4) Transactional email delivery and consent-gated analytics/marketing tools only if you opt in via our Cookie Banner.',
       },
       {
-        heading: '5. Data Access, Correction & Deletion Rights',
-        body: `You may request access to, correction of, or deletion of your personal contact records at any time by emailing ${LEGAL_ENTITY.supportEmail} or calling ${LEGAL_ENTITY.hotlineInternational}.`,
+        heading: '5. Cross-Border Data Storage & Transfers',
+        body: `Because ${LEGAL_ENTITY.brandName} serves international lash artists worldwide from Vietnam over Cloudflare’s global edge network, your order and technical data may be transmitted to, stored, or processed in secure data centers outside your country of residence (including Singapore, the United States, and the European Union) under encrypted HTTPS transport.`,
+      },
+      {
+        heading: '6. Zero Card Data Storage & Technical Security Measures',
+        body: 'We NEVER collect, process, log, or store raw credit/debit card numbers, expiration dates, or CVV/CVC security codes on our servers. All online payments take place exclusively on the official PCI-DSS hosted checkout pages or SDKs of PayPal, OnePAY, or Stripe. Storefront traffic is protected with TLS/HTTPS, strict Content Security Policy (CSP), CSRF origin verification, parameterized database queries, and redacted server logs.',
+      },
+      {
+        heading: '7. Data Retention & Automated Cleanup Schedule',
+        body: 'We retain personal data only for as long as needed: abandoned unpaid pending checkouts are pruned after 30 days; unanswered order inquiries are pruned after 45 days; webhook verification logs (containing zero card or raw PII data) are pruned after 90 days; completed order records are retained for statutory accounting and warranty compliance, after which personal identifiers may be anonymized upon valid deletion request.',
+      },
+      {
+        heading: '8. Cookies & Opt-In Consent Controls',
+        body: 'Essential cookies and local storage are used strictly for shopping cart state, selected display currency, and security sessions. Non-essential analytics or advertising scripts remain blocked by default until you explicitly choose "Accept All" or customize preferences via our Cookie Consent Banner.',
+      },
+      {
+        heading: '9. Your Privacy Rights & Children’s Privacy',
+        body: `You have the right to request access to, export of, correction of, or deletion/anonymization of your personal data, and to unsubscribe from optional marketing emails at any time. Our professional lash supplies storefront is intended for adults (18+ / age of majority) and we do not knowingly collect personal data from children. To submit a privacy request, email ${LEGAL_ENTITY.privacyEmail} or ${LEGAL_ENTITY.supportEmail}; we respond within 5 business days.`,
+      },
+      {
+        heading: '10. Policy Governance Notice',
+        body: `This policy is published for ${LEGAL_ENTITY.domain} (operated independently as our international storefront). Policy terms are updated as payment gateways or regulatory requirements evolve; the effective update date is always shown at the top of this page.`,
       },
     ],
   },
   'terms-and-conditions': {
     slug: 'terms-and-conditions',
-    title: 'Terms, Payment & Conditions',
+    title: 'Terms of Service & Conditions',
     updated: 'December 2026',
     sections: [
       {
         heading: '1. Legal Entity & Business Registration',
-        body: `This international storefront (${LEGAL_ENTITY.brandName}) is owned and operated by ${LEGAL_ENTITY.legalNameEn}. ${ENTITY_BLOCK}`,
+        body: `This international storefront (${LEGAL_ENTITY.brandName} · ${LEGAL_ENTITY.domain}) is owned and operated by ${LEGAL_ENTITY.legalNameEn}. ${ENTITY_BLOCK}`,
       },
       {
-        heading: '2. Ordering & Payment Methods',
-        body: 'Step 1: Select product variants (Dimension, Curl, Length, Finish) and add to cart. Step 2: Review USD pricing, tiered volume discounts, and shipping zone. Step 3: Enter delivery details and choose PayPal Checkout or Stripe (Visa, Mastercard, American Express, Apple Pay, Google Pay). Step 4: Receive instant email receipt and tracking upon dispatch.',
+        heading: '2. Ordering & Accepted Payment Methods',
+        body: 'Step 1: Select product variants (Dimension, Curl, Length, Finish) and add to cart. Step 2: Review server-verified USD pricing, salon volume discounts, and shipping destination. Step 3: Accept our Privacy Policy & Terms of Service and complete payment through an active hosted payment provider (PayPal, including Debit/Credit Card Guest Checkout where eligible; OnePAY; or Stripe) or submit an Order Invoice Request when online gateways are in merchant onboarding. Step 4: Receive confirmation and carrier tracking upon dispatch.',
       },
       {
         heading: '3. Professional Use & Product Safety',
         body: 'Eyelash extension trays, heat-bonded premade volume fans, surgical stainless steel tweezers, and studio supplies sold on this website are designed for trained beauty professionals (except items explicitly marked for DIY home use). Buyers are responsible for safe application and patch testing.',
       },
       {
-        heading: '4. USD Base Pricing & Display Currency Estimates',
-        body: 'All product prices, salon tiered volume discounts, promo codes, and shipping fees are calculated authoritatively in USD. Multi-currency display values (CAD, AUD, GBP, EUR, VND, etc.) are estimates for browsing convenience; all transactions are charged and settled in USD.',
+        heading: '4. USD Base Pricing, Multi-Currency Display & Settlement',
+        body: 'All product prices, salon tiered volume discounts, promo codes, and shipping fees are calculated authoritatively server-side in United States Dollars (USD). Multi-currency display values (CAD, AUD, GBP, EUR, VND, etc.) are browsing estimates. If an enabled regional gateway settles in VND, both the original USD total and the exact VND settlement amount/exchange rate are displayed clearly prior to payment confirmation.',
       },
       {
         heading: '5. Order Verification, Stock & Dispute Resolution',
-        body: `Every checkout total and inventory level is verified server-side prior to order confirmation. Any complaints or order disputes are handled promptly within 3 business days via ${LEGAL_ENTITY.supportEmail} or ${LEGAL_ENTITY.hotlineInternational}.`,
+        body: `Every checkout total and inventory level is verified server-side prior to order confirmation. Any complaints, warranty claims, or billing disputes are handled promptly within 3 business days via ${LEGAL_ENTITY.supportEmail} or Hotline/WhatsApp ${LEGAL_ENTITY.hotlineInternational}.`,
+      },
+    ],
+  },
+  contact: {
+    slug: 'contact',
+    title: 'Contact Us',
+    updated: 'December 2026',
+    sections: [
+      {
+        heading: '1. Customer Support & Order Inquiries',
+        body: `Email: ${LEGAL_ENTITY.supportEmail} · Order Desk: ${LEGAL_ENTITY.ordersEmail} · Wholesale / Salon Accounts: ${LEGAL_ENTITY.wholesaleEmail} · Privacy & Data Protection: ${LEGAL_ENTITY.privacyEmail}.`,
+      },
+      {
+        heading: '2. Studio Hotline, WhatsApp & Business Hours',
+        body: `International Hotline / WhatsApp: ${LEGAL_ENTITY.hotlineInternational} · Operating Hours: ${LEGAL_ENTITY.businessHoursEn}. We aim to answer all inquiries within 24 business hours.`,
+      },
+      {
+        heading: '3. Registered Merchant & Fulfillment Studio Address',
+        body: ENTITY_BLOCK,
       },
     ],
   },
 };
 
+const POLICY_ALIASES: Record<string, string> = {
+  'terms-of-service': 'terms-and-conditions',
+  'return-policy': 'refund-policy',
+  'return-and-refund-policy': 'refund-policy',
+  'contact-us': 'contact',
+};
+
 const { slug = '' } = Astro.params;
-const policy = POLICIES[slug];
+const resolvedSlug = POLICY_ALIASES[slug] ?? slug;
+const policy = POLICIES[resolvedSlug];
 
 if (!policy) {
   return new Response('Page not found', { status: 404 });

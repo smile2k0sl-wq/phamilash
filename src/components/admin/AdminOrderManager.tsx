@@ -32,6 +32,7 @@ const STATUS_STYLE: Record<Status, string> = {
 
 const PAY_LABEL: Record<AdminOrder['paymentStatus'], string> = {
   pending: 'Chờ thanh toán',
+  pending_inquiry: 'Chờ báo giá / Invoice',
   paid: 'Đã thanh toán',
   failed: 'Thanh toán lỗi',
   refunded: 'Đã hoàn tiền',
@@ -39,6 +40,7 @@ const PAY_LABEL: Record<AdminOrder['paymentStatus'], string> = {
 
 const PAY_STYLE: Record<AdminOrder['paymentStatus'], string> = {
   pending: 'bg-amber-100 text-amber-800',
+  pending_inquiry: 'bg-purple-100 text-purple-800',
   paid: 'bg-emerald-100 text-emerald-800',
   failed: 'bg-red-100 text-red-800',
   refunded: 'bg-slate-200 text-slate-700',
@@ -47,6 +49,8 @@ const PAY_STYLE: Record<AdminOrder['paymentStatus'], string> = {
 const PROVIDER_LABEL: Record<AdminOrder['paymentProvider'], string> = {
   paypal: 'PayPal',
   stripe: 'Stripe',
+  onepay: 'OnePAY',
+  inquiry: 'Yêu cầu báo giá',
   mock: 'Mock',
 };
 
@@ -54,12 +58,6 @@ const CARRIERS = ['DHL Express', 'FedEx', 'UPS', 'USPS', 'Showroom Gò Vấp'];
 const TABS: Array<'all' | Status> = ['all', 'unfulfilled', 'processing', 'shipped', 'delivered', 'cancelled'];
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
-
-type SapoItem = { sapoVariantId?: string | null; sapoSku?: string | null };
-const sapoOf = (i: object): { id: string; sku: string } => {
-  const s = i as SapoItem;
-  return { id: s.sapoVariantId ?? '', sku: s.sapoSku ?? '' };
-};
 
 function addressLines(o: AdminOrder): string[] {
   const a = o.shippingAddress ?? {};
@@ -191,6 +189,11 @@ function OrderCard({
                   : `Sapo: ${order.sapoOrderId}`}
           </span>
         )}
+        {order.settlementCurrency === 'VND' && (order.settlementAmountMinor ?? 0) > 0 && (
+          <span className="rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-800">
+            Thu VND: {(order.settlementAmountMinor ?? 0).toLocaleString('vi-VN')}₫
+          </span>
+        )}
         <span className="ml-auto text-lg font-bold text-[#8f3855]">{money(order.totalCents)}</span>
       </div>
 
@@ -216,8 +219,6 @@ function OrderCard({
                   {i.quantity}× {i.titleSnapshot}
                   <span className="block break-words text-xs text-slate-500">
                     {i.sku} · {i.variantSnapshot}
-                    {sapoOf(i).id && ` · Sapo ID: ${sapoOf(i).id}`}
-                    {sapoOf(i).sku && ` · SKU Sapo: ${sapoOf(i).sku}`}
                   </span>
                 </span>
                 <span className="shrink-0 whitespace-nowrap text-slate-800">{money(i.unitPriceCents * i.quantity)}</span>

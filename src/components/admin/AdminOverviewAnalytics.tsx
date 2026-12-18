@@ -606,16 +606,28 @@ export default function AdminOverviewAnalytics({
               })}
             </svg>
 
-            {hoveredIdx !== null && chartSeries[hoveredIdx] && (
-              <div className="mt-1 flex items-center justify-between rounded-xl border border-[#eee] bg-[#faf7f8] px-3.5 py-2 text-xs">
-                <span className="font-semibold text-[#1c1c1c]">
-                  Mốc {chartSeries[hoveredIdx].label}
-                </span>
-                <span className="font-mono text-[var(--color-brand-rose)] font-semibold">
-                  ${chartSeries[hoveredIdx].revenueUsd.toFixed(2)} USD · {chartSeries[hoveredIdx].orders} đơn
-                </span>
-              </div>
-            )}
+            {/* Fixed-height status strip (zero layout shift on hover!) */}
+            <div className="mt-2 flex h-9 items-center justify-between rounded-xl border border-[#eee] bg-[#faf7f8] px-3.5 text-xs">
+              {hoveredIdx !== null && chartSeries[hoveredIdx] ? (
+                <>
+                  <span className="font-semibold text-[#1c1c1c]">
+                    Mốc {chartSeries[hoveredIdx].label}
+                  </span>
+                  <span className="font-mono font-semibold text-[var(--color-brand-rose)]">
+                    ${chartSeries[hoveredIdx].revenueUsd.toFixed(2)} USD · {chartSeries[hoveredIdx].orders} đơn
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-[#666]">
+                    Rê chuột vào từng điểm trên biểu đồ để xem doanh thu chi tiết
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold text-[#1c1c1c]">
+                    Tổng kỳ: {fmtUsd(revenueCents)}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
         </div>
 

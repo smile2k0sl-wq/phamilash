@@ -1,0 +1,127 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { LEGAL_ENTITY } from '../../../lib/data/legal';
+import { resolveCommerceRepository } from '../../../lib/repositories';
+
+/**
+ * OnePAY Return URL (`/checkout/onepay/return`)
+ *
+ * SECURITY RULE (READ-ONLY):
+ * This page NEVER trusts query parameters from OnePAY's browser redirect to mark an order
+ * as `paid`. It reads the authoritative persisted order status directly from Cloudflare D1.
+ * Only the verified server-to-server IPN endpoint (`/api/webhooks/onepay`) can finalize payment.
+ */
+const orderNumber = (Astro.url.searchParams.get('order') ?? '').trim();
+const { repo } = await resolveCommerceRepository();
+const order = orderNumber ? await repo.getOrderByNumber(orderNumber) : null;
+
+const isPaid = order?.paymentStatus === 'paid';
+const isFailed = order?.paymentStatus === 'failed';
+---
+
+<BaseLayout
+  title="OnePAY Payment Status | Phami Lash"
+  description="Authoritative OnePAY order payment status verified directly from Phami Lash servers."
+>
+  <section class="w-full bg-[var(--color-bg)] px-4 py-14 sm:px-6 lg:px-10 xl:px-12">
+    <div class="mx-auto max-w-2xl rounded-2xl border border-[var(--color-border)] bg-white p-8 text-center shadow-xs">
+      {!order ? (
+        <>
+          <p class="text-xs font-semibold tracking-[0.16em] text-[var(--color-brand-rose)] uppercase">
+            Order Lookup
+          </p>
+          <h1 class="mt-2 text-2xl font-semibold text-[var(--color-ink)]">
+            Order Reference Not Found
+          </h1>
+          <p class="mt-3 text-sm text-[var(--color-muted)]">
+            We could not locate a matching order record for this redirect. If you completed a
+            payment, please check your email or contact{' '}
+            <a
+              href={`mailto:${LEGAL_ENTITY.supportEmail}`}
+              className="font-medium text-[var(--color-brand-rose)] underline"
+            >
+              {LEGAL_ENTITY.supportEmail}
+            </a>
+            .
+          </p>
+        </>
+      ) : isPaid ? (
+        <>
+          <p class="text-xs font-semibold tracking-[0.16em] text-emerald-700 uppercase">
+            Payment Confirmed
+          </p>
+          <h1 class="mt-2 text-2xl font-semibold text-[var(--color-ink)]">
+            Thank You — Order #{order.orderNumber} Is Paid
+          </h1>
+          <p class="mt-3 text-sm text-[var(--color-muted)]">
+            Your payment has been confirmed securely via OnePAY. Order total:{' '}
+            <strong>${(order.totalCents / 100).toFixed(2)} USD</strong>.
+          </p>
+          <div class="mt-6 flex flex-wrap justify-center gap-3">
+            <a
+              href={`/pages/track-order?order=${encodeURIComponent(order.orderNumber)}`}
+              class="inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-7 text-xs font-semibold tracking-[0.14em] text-white uppercase"
+            >
+              Track Your Order
+            </a>
+            <a
+              href="/collections/all"
+              class="inline-flex h-12 items-center justify-center rounded-full border border-[var(--color-border-strong)] px-7 text-xs font-semibold tracking-[0.14em] text-[var(--color-ink)] uppercase"
+            >
+              Continue Shopping
+            </a>
+          </div>
+        </>
+      ) : isFailed ? (
+        <>
+          <p class="text-xs font-semibold tracking-[0.16em] text-red-700 uppercase">
+            Payment Declined
+          </p>
+          <h1 class="mt-2 text-2xl font-semibold text-[var(--color-ink)]">
+            Payment Was Not Completed (#{order.orderNumber})
+          </h1>
+          <p class="mt-3 text-sm text-[var(--color-muted)]">
+            No funds were captured and inventory was not deducted. You may return to checkout to try
+            again.
+          </p>
+          <div class="mt-6">
+            <a
+              href="/checkout"
+              class="inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-7 text-xs font-semibold tracking-[0.14em] text-white uppercase"
+            >
+              Return to Checkout
+            </a>
+          </div>
+        </>
+      ) : (
+        <>
+          <p class="text-xs font-semibold tracking-[0.16em] text-amber-700 uppercase">
+            Awaiting Server Verification
+          </p>
+          <h1 class="mt-2 text-2xl font-semibold text-[var(--color-ink)]">
+            Confirming Payment for #{order.orderNumber}
+          </h1>
+          <p class="mt-3 text-sm text-[var(--color-muted)]">
+            For your security, Phami Lash confirms OnePAY payments strictly via encrypted payment
+            confirmation. Refresh this page in a few moments or check your email for your verified
+            receipt.
+          </p>
+          <div class="mt-6 flex flex-wrap justify-center gap-3">
+            <a
+              href={`/checkout/onepay/return?order=${encodeURIComponent(order.orderNumber)}`}
+              class="inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-7 text-xs font-semibold tracking-[0.14em] text-white uppercase"
+            >
+              Refresh Status
+            </a>
+            <a
+              href={`/pages/track-order?order=${encodeURIComponent(order.orderNumber)}`}
+              class="inline-flex h-12 items-center justify-center rounded-full border border-[var(--color-border-strong)] px-7 text-xs font-semibold tracking-[0.14em] text-[var(--color-ink)] uppercase"
+            >
+              Track Order
+            </a>
+          </div>
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>

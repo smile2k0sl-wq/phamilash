@@ -5,6 +5,10 @@ import {
   parseCookieHeader,
   verifyAdminSessionToken,
 } from './lib/security/admin-auth';
+import {
+  applySecurityHeaders,
+  verifySameOriginCsrf,
+} from './lib/security/headers';
 
 function isLocalHost(hostname: string): boolean {
   return (
@@ -52,51 +56,86 @@ export const onRequest = defineMiddleware(async ({ request, url }, next) => {
     );
   }
 
+  const env = await getWorkerEnv();
+
+  // CSRF Origin protection for state-changing API mutations
+  if (!verifySameOriginCsrf(request, url)) {
+    return applySecurityHeaders(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          code: 'CSRF_ORIGIN_MISMATCH',
+          error: 'Cross-origin mutation request blocked.',
+        }),
+        {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        },
+      ),
+      url,
+      env,
+    );
+  }
+
   const isAdminPath =
     url.pathname.startsWith('/mi-tam') || url.pathname.startsWith('/api/admin');
 
   if (!isAdminPath || url.pathname === '/api/admin/auth') {
-    return next();
+    const res = await next();
+    return applySecurityHeaders(res, url, env);
   }
 
   const cfAccessEmail = request.headers.get('Cf-Access-Authenticated-User-Email');
   if (cfAccessEmail || isLocalHost(url.hostname)) {
-    return next();
+    const res = await next();
+    return applySecurityHeaders(res, url, env);
   }
 
-  const env = await getWorkerEnv();
   const passcode = env.ADMIN_ACCESS_PASSCODE?.trim();
   if (passcode) {
     const token = parseCookieHeader(request.headers.get('cookie'), ADMIN_SESSION_COOKIE);
     if (await verifyAdminSessionToken(token, passcode)) {
-      return next();
+      const res = await next();
+      return applySecurityHeaders(res, url, env);
     }
   }
 
   if (url.pathname.startsWith('/api/admin')) {
-    return new Response(
-      JSON.stringify({
-        error: 'Unauthorized: Sign in via Cloudflare Access or Admin Passcode.',
-      }),
-      {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' },
-      },
+    return applySecurityHeaders(
+      new Response(
+        JSON.stringify({
+          error: 'Unauthorized: Sign in via Cloudflare Access or Admin Passcode.',
+        }),
+        {
+          status: 401,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        },
+      ),
+      url,
+      env,
     );
   }
 
   if (passcode) {
-    return new Response(LOGIN_HTML, {
-      status: 401,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    });
+    return applySecurityHeaders(
+      new Response(LOGIN_HTML, {
+        status: 401,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+      }),
+      url,
+      env,
+    );
   }
 
-  return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Admin Protected</title></head><body style="font-family:sans-serif;padding:48px;max-width:560px;margin:auto;color:#282828;"><h1>Cloudflare Access Required</h1><p>This admin portal is protected by Cloudflare Zero Trust Access. Please sign in through your configured Cloudflare Access policy.</p></body></html>`,
-    {
-      status: 401,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    },
+  return applySecurityHeaders(
+    new Response(
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Admin Protected</title></head><body style="font-family:sans-serif;padding:48px;max-width:560px;margin:auto;color:#282828;"><h1>Cloudflare Access Required</h1><p>This admin portal is protected by Cloudflare Zero Trust Access. Please sign in through your configured Cloudflare Access policy.</p></body></html>`,
+      {
+        status: 401,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+      },
+    ),
+    url,
+    env,
   );
 });

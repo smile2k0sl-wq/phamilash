@@ -1,39 +1,37 @@
 import type { APIRoute } from 'astro';
 import { getWorkerEnv } from '../../../lib/env';
-import { isPayPalConfigured, isStripeConfigured } from '../../../lib/payments';
+import { buildPaymentsConfigSnapshot } from '../../../lib/payments';
 
-export const GET: APIRoute = async () => {
+export const prerender = false;
+
+export const GET: APIRoute = async ({ url }) => {
   const env = await getWorkerEnv();
-  const paypalReady = isPayPalConfigured(env);
-  const stripeReady = isStripeConfigured(env);
-  const resendReady = Boolean(env.RESEND_API_KEY?.trim());
 
-  return new Response(
-    JSON.stringify({
-      paypal: {
-        configured: paypalReady,
-        mode: paypalReady ? (env.PAYPAL_ENV ?? 'sandbox') : 'local_sandbox_simulator',
-      },
-      stripe: {
-        configured: stripeReady,
-        mode: stripeReady
-          ? env.STRIPE_SECRET_KEY?.startsWith('sk_live_')
-            ? 'live'
-            : 'sandbox'
-          : 'local_sandbox_simulator',
-      },
-      resend: {
-        configured: resendReady,
-        mode: resendReady ? 'resend' : 'local_preview',
-      },
-      chargedCurrency: 'USD',
-    }),
-    {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-      },
+  // Optional D1 override for OnePAY USD -> VND settlement rate (managed in /mi-tam)
+  let dbVndRate: number | null = null;
+  if (env.DB) {
+    try {
+      const row = await env.DB
+        .prepare("SELECT value_json FROM site_settings WHERE key = 'onepay_usd_to_vnd_rate'")
+        .first<{ value_json: string }>();
+      if (row?.value_json) {
+        const parsed = Number(JSON.parse(row.value_json));
+        if (Number.isFinite(parsed) && parsed >= 1000) dbVndRate = parsed;
+      }
+    } catch {
+      /* fallback to env rate */
+    }
+  }
+
+  const snapshot = buildPaymentsConfigSnapshot(env, url.hostname, {
+    usdToVndRateOverride: dbVndRate,
+  });
+
+  return new Response(JSON.stringify(snapshot), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
     },
-  );
+  });
 };

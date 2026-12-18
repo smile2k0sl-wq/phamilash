@@ -42,6 +42,80 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
   const [sapoPulling, setSapoPulling] = useState(false);
   const [sapoRegisteringWh, setSapoRegisteringWh] = useState(false);
   const [sapoStatusMsg, setSapoStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [privacyEmail, setPrivacyEmail] = useState('');
+  const [privacyBusy, setPrivacyBusy] = useState(false);
+  const [privacyMsg, setPrivacyMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const handlePrivacyExport = async () => {
+    const clean = privacyEmail.trim().toLowerCase();
+    if (!clean || !clean.includes('@')) {
+      onToast('Nhập email khách hàng hợp lệ để xuất dữ liệu.');
+      return;
+    }
+    setPrivacyBusy(true);
+    setPrivacyMsg(null);
+    try {
+      const res = await fetch(`/api/admin/privacy?email=${encodeURIComponent(clean)}`);
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || data.ok === false) {
+        const msg = data.error ?? 'Không xuất được dữ liệu khách hàng.';
+        setPrivacyMsg({ ok: false, text: msg });
+        onToast(msg);
+        return;
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dsar-export-${clean.replace(/[^a-z0-9]/gi, '_')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      const msg = `Đã tải tệp xuất dữ liệu cá nhân cho ${clean}.`;
+      setPrivacyMsg({ ok: true, text: msg });
+      onToast(msg);
+    } catch {
+      onToast('Lỗi mạng khi xuất dữ liệu khách hàng.');
+    } finally {
+      setPrivacyBusy(false);
+    }
+  };
+
+  const handlePrivacyAnonymize = async () => {
+    const clean = privacyEmail.trim().toLowerCase();
+    if (!clean || !clean.includes('@')) {
+      onToast('Nhập email khách hàng hợp lệ để ẩn danh PII.');
+      return;
+    }
+    if (
+      !window.confirm(
+        `Ẩn danh toàn bộ thông tin cá nhân (tên, email, địa chỉ) của ${clean} trên đơn hàng cũ và xóa khỏi danh sách nhận email? Số tiền kế toán USD của đơn hàng vẫn được giữ nguyên để đối soát.`,
+      )
+    ) {
+      return;
+    }
+    setPrivacyBusy(true);
+    setPrivacyMsg(null);
+    try {
+      const res = await fetch('/api/admin/privacy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'anonymize', email: clean }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      const msg =
+        data.message ?? data.error ?? (res.ok ? 'Đã ẩn danh dữ liệu cá nhân.' : 'Ẩn danh thất bại.');
+      setPrivacyMsg({ ok: Boolean(res.ok && data.ok), text: msg });
+      onToast(msg);
+    } catch {
+      onToast('Lỗi mạng khi ẩn danh dữ liệu khách hàng.');
+    } finally {
+      setPrivacyBusy(false);
+    }
+  };
 
   const handleSapoRegisterWebhooks = async () => {
     setSapoRegisteringWh(true);
@@ -235,20 +309,44 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
       secretHint: 'Gắn domain phamilash.com trong Cloudflare Workers + cập nhật PUBLIC_SITE_URL',
     },
     {
-      label: 'Cổng thanh toán PayPal (USD + Pay in 4)',
-      ready: Boolean(integrations?.paypalConfigured && integrations?.paypalMode === 'live'),
-      detail: integrations?.paypalConfigured
-        ? integrations.paypalMode === 'live'
-          ? 'Đã bật chế độ LIVE thu tiền thật'
-          : 'Đang ở chế độ SANDBOX (Thử nghiệm)'
-        : 'Chưa nạp khóa PayPal',
-      secretHint: 'PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV=live',
+      label: 'Cổng thanh toán PayPal (USD + Guest Card)',
+      ready: Boolean(integrations?.paypalEnabled && integrations?.paypalConfigured),
+      detail: !integrations?.paypalEnabled
+        ? 'Đang TẮT (PAYPAL_ENABLED=false) — chờ duyệt tài khoản & nạp key'
+        : integrations?.paypalConfigured
+          ? integrations.paypalMode === 'live'
+            ? 'Đang BẬT chế độ LIVE thu tiền thật'
+            : 'Đang BẬT chế độ SANDBOX (Thử nghiệm)'
+          : 'Đã bật flag nhưng chưa nạp khóa PayPal',
+      secretHint: 'PAYPAL_ENABLED=true, PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET, PAYPAL_WEBHOOK_ID, PAYPAL_ENV=live',
     },
     {
       label: 'Cổng thanh toán Stripe (Thẻ quốc tế / Apple Pay)',
-      ready: Boolean(integrations?.stripeConfigured),
-      detail: integrations?.stripeConfigured ? 'Đã nạp Stripe Secret Key' : 'Chưa nạp khóa Stripe',
-      secretHint: 'STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET',
+      ready: Boolean(integrations?.stripeEnabled && integrations?.stripeConfigured),
+      detail: !integrations?.stripeEnabled
+        ? 'Đang TẮT (STRIPE_ENABLED=false)'
+        : integrations?.stripeConfigured
+          ? 'Đang BẬT & đã nạp Stripe Secret Key'
+          : 'Đã bật flag nhưng chưa nạp khóa Stripe',
+      secretHint: 'STRIPE_ENABLED=true, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET',
+    },
+    {
+      label: 'Cổng thanh toán OnePAY (Khung sẵn sàng)',
+      ready: Boolean(integrations?.onepayEnabled && integrations?.onepayConfigured),
+      detail: !integrations?.onepayEnabled
+        ? `Đang TẮT (ONEPAY_ENABLED=false · Tiền tệ cấu hình: ${integrations?.onepaySettlementCurrency ?? 'USD'})`
+        : integrations?.onepayConfigured
+          ? `Đang BẬT (${integrations.onepaySettlementCurrency})`
+          : 'Đã bật flag nhưng chưa nạp khóa OnePAY',
+      secretHint: 'ONEPAY_ENABLED=true, ONEPAY_BASE_URL, ONEPAY_MERCHANT_ID, ONEPAY_ACCESS_CODE, ONEPAY_HASH_SECRET',
+    },
+    {
+      label: 'Chế độ Yêu cầu báo giá / Invoice (pending_inquiry)',
+      ready: Boolean(integrations?.inquiryFallbackEnabled),
+      detail: integrations?.inquiryFallbackEnabled
+        ? 'Đang BẬT (CHECKOUT_INQUIRY_FALLBACK=true) — khách vẫn gửi yêu cầu đơn khi cổng thanh toán đang tắt'
+        : 'Đang TẮT (CHECKOUT_INQUIRY_FALLBACK=false)',
+      secretHint: 'CHECKOUT_INQUIRY_FALLBACK=true | false',
     },
     {
       label: 'Gửi email hóa đơn tự động (Resend)',
@@ -608,6 +706,55 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Customer Data Privacy Request Tool (DSAR Export / Anonymize PII) */}
+      <div className="rounded-xl border border-[var(--color-border)] bg-white p-6">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.1em] text-[#1c1c1c] uppercase">
+          <ShieldCheck className="h-4 w-4 text-[var(--color-brand-rose)]" />
+          <span>Xử lý Yêu cầu Quyền Riêng Tư Dữ Liệu Khách Hàng (DSAR)</span>
+        </div>
+        <p className="mt-1 text-xs text-[#666]">
+          Hỗ trợ quyền truy cập (Xuất JSON) và quyền xóa/ẩn danh thông tin cá nhân (PII) trên đơn hàng cũ mà vẫn giữ nguyên số liệu doanh thu USD phục vụ kế toán.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <input
+            type="email"
+            value={privacyEmail}
+            onChange={(e) => setPrivacyEmail(e.target.value)}
+            placeholder="Nhập email khách hàng yêu cầu (VD: artist@studio.com)..."
+            className="h-10 min-w-[240px] flex-1 rounded-lg border border-[var(--color-border-strong)] px-3.5 text-xs focus:border-[#1c1c1c] focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={privacyBusy}
+            onClick={() => void handlePrivacyExport()}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--color-ink)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] whitespace-nowrap hover:bg-[#1c1c1c] hover:text-white disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Xuất dữ liệu (JSON)
+          </button>
+          <button
+            type="button"
+            disabled={privacyBusy}
+            onClick={() => void handlePrivacyAnonymize()}
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-red-600 px-3.5 text-xs font-semibold text-white whitespace-nowrap hover:opacity-90 disabled:opacity-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Ẩn danh PII khách hàng
+          </button>
+        </div>
+        {privacyMsg && (
+          <div
+            className={`mt-3 rounded-xl border px-4 py-2.5 text-xs ${
+              privacyMsg.ok
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-red-200 bg-red-50 text-red-900'
+            }`}
+          >
+            {privacyMsg.text}
+          </div>
+        )}
       </div>
 
       {/* Go-Live & Phase 6 Integration Readiness */}

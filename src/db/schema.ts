@@ -157,11 +157,20 @@ export const orders = sqliteTable(
     discountCents: integer('discount_cents').notNull().default(0),
     totalCents: integer('total_cents').notNull(),
     paymentProvider: text('payment_provider', {
-      enum: ['paypal', 'stripe', 'mock'],
+      enum: ['paypal', 'stripe', 'onepay', 'inquiry', 'mock'],
     }).notNull(),
     paymentIntentId: text('payment_intent_id'),
+    gatewayOrderRef: text('gateway_order_ref'),
+    settlementCurrency: text('settlement_currency').notNull().default('USD'),
+    settlementAmountMinor: integer('settlement_amount_minor').notNull().default(0),
+    settlementFxRate: integer('settlement_fx_rate').notNull().default(1),
+    consentAcceptedAt: text('consent_accepted_at'),
+    marketingOptIn: integer('marketing_opt_in', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    piiAnonymizedAt: text('pii_anonymized_at'),
     paymentStatus: text('payment_status', {
-      enum: ['pending', 'paid', 'failed', 'refunded'],
+      enum: ['pending', 'pending_inquiry', 'paid', 'failed', 'refunded'],
     })
       .notNull()
       .default('pending'),
@@ -233,6 +242,20 @@ export const siteSettings = sqliteTable('site_settings', {
   key: text('key').primaryKey(),
   valueJson: text('value_json').notNull(),
 });
+
+export const paymentWebhookEvents = sqliteTable(
+  'payment_webhook_events',
+  {
+    id: text('id').primaryKey(),
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    eventType: text('event_type').notNull(),
+    orderId: text('order_id'),
+    status: text('status').notNull().default('processed'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('idx_webhook_created_at').on(table.createdAt)],
+);
 
 export type CategoryRow = typeof categories.$inferSelect;
 export type ProductRow = typeof products.$inferSelect;

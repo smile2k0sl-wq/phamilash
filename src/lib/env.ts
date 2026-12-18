@@ -7,6 +7,12 @@ export interface CloudflareWorkerEnv {
   DB?: D1Database;
   MEDIA_BUCKET?: R2Bucket;
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<unknown> };
+  // Payment Feature Flags (ALL real payment gateways default to false in production!)
+  PAYPAL_ENABLED?: string;
+  STRIPE_ENABLED?: string;
+  ONEPAY_ENABLED?: string;
+  CHECKOUT_INQUIRY_FALLBACK?: string;
+  ALLOW_LOCAL_PAYMENT_SIMULATOR?: string;
   // Phase 3 Payment & Email secrets (local via .dev.vars, prod via `wrangler secret put`)
   PAYPAL_CLIENT_ID?: string;
   PAYPAL_CLIENT_SECRET?: string;
@@ -14,6 +20,16 @@ export interface CloudflareWorkerEnv {
   PAYPAL_ENV?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
+  // OnePAY Gateway (skeleton disabled by default until sandbox/live contract & docs)
+  ONEPAY_ENV?: string;
+  ONEPAY_BASE_URL?: string;
+  ONEPAY_MERCHANT_ID?: string;
+  ONEPAY_ACCESS_CODE?: string;
+  ONEPAY_HASH_SECRET?: string;
+  ONEPAY_RETURN_URL?: string;
+  ONEPAY_IPN_URL?: string;
+  ONEPAY_SETTLEMENT_CURRENCY?: string;
+  ONEPAY_USD_TO_VND_RATE?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;
   // Phase 4 Tracking (all optional; tracking is a safe no-op when unset)
@@ -59,6 +75,20 @@ function readOptionalPhaseEnv(cfEnv: EnvLike, pEnv: EnvLike) {
     SAPO_API_KEY: pick('SAPO_API_KEY'),
     SAPO_API_SECRET: pick('SAPO_API_SECRET'),
     SAPO_WEBHOOK_SECRET: pick('SAPO_WEBHOOK_SECRET'),
+    PAYPAL_ENABLED: pick('PAYPAL_ENABLED'),
+    STRIPE_ENABLED: pick('STRIPE_ENABLED'),
+    ONEPAY_ENABLED: pick('ONEPAY_ENABLED'),
+    CHECKOUT_INQUIRY_FALLBACK: pick('CHECKOUT_INQUIRY_FALLBACK'),
+    ALLOW_LOCAL_PAYMENT_SIMULATOR: pick('ALLOW_LOCAL_PAYMENT_SIMULATOR'),
+    ONEPAY_ENV: pick('ONEPAY_ENV'),
+    ONEPAY_BASE_URL: pick('ONEPAY_BASE_URL'),
+    ONEPAY_MERCHANT_ID: pick('ONEPAY_MERCHANT_ID'),
+    ONEPAY_ACCESS_CODE: pick('ONEPAY_ACCESS_CODE'),
+    ONEPAY_HASH_SECRET: pick('ONEPAY_HASH_SECRET'),
+    ONEPAY_RETURN_URL: pick('ONEPAY_RETURN_URL'),
+    ONEPAY_IPN_URL: pick('ONEPAY_IPN_URL'),
+    ONEPAY_SETTLEMENT_CURRENCY: pick('ONEPAY_SETTLEMENT_CURRENCY'),
+    ONEPAY_USD_TO_VND_RATE: pick('ONEPAY_USD_TO_VND_RATE'),
     ADMIN_ACCESS_PASSCODE: pick('ADMIN_ACCESS_PASSCODE'),
     CRON_SECRET: pick('CRON_SECRET'),
     GEMINI_API_KEY: pick('GEMINI_API_KEY'),

@@ -10,10 +10,7 @@ export type JsonLdObject = Record<string, unknown>;
 
 export const BRAND_NAME = 'Phami Lash';
 
-export const DEFAULT_SAME_AS: readonly string[] = [
-  'https://facebook.com/tawalashes',
-  'https://www.tiktok.com/@dungcunoimisaigon',
-];
+export const DEFAULT_SAME_AS: readonly string[] = ['https://phamilash.com'];
 
 const SCHEMA_CONTEXT = 'https://schema.org';
 

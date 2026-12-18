@@ -33,9 +33,9 @@ export interface SocialLinksSetting {
 }
 
 export const DEFAULT_SOCIAL_LINKS: SocialLinksSetting = {
-  facebook: 'https://facebook.com/tawalashes',
+  facebook: '',
   instagram: '',
-  tiktok: 'https://www.tiktok.com/@dungcunoimisaigon',
+  tiktok: '',
   pinterest: '',
   youtube: '',
   whatsapp: '',

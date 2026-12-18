@@ -15,7 +15,7 @@ const COMPANY_LINKS = [
   { label: 'About Us', href: '/pages/about' },
   { label: 'FAQ', href: '/pages/faq' },
   { label: 'Blog & Lash Guides', href: '/blogs/news' },
-  { label: 'Contact Support', href: '/pages/questions' },
+  { label: 'Contact Us', href: '/pages/questions' },
   { label: 'Eyelash Extension Supplies', href: '/collections/all' },
   { label: 'Wholesale / Salon Program', href: '/pages/wholesale' },
 ];
@@ -24,14 +24,14 @@ const HELP_LINKS = [
   { label: 'Track Order', href: '/pages/track-order' },
   { label: 'Lash Mapping Guide', href: '/pages/lash-mapping-guide' },
   { label: 'Shipping Policy', href: '/pages/shipping-policy' },
-  { label: 'Refund Policy', href: '/pages/refund-policy' },
+  { label: 'Return & Refund Policy', href: '/pages/refund-policy' },
   { label: 'Privacy Policy', href: '/pages/privacy-policy' },
-  { label: 'Terms and Conditions', href: '/pages/terms-and-conditions' },
+  { label: 'Terms of Service', href: '/pages/terms-and-conditions' },
 ];
 
 const SOCIAL_LINKS = [
-  { name: 'Facebook', href: 'https://facebook.com/tawalashes', external: true, Icon: FacebookIcon },
-  { name: 'TikTok', href: 'https://www.tiktok.com/@dungcunoimisaigon', external: true, Icon: TikTokIcon },
+  { name: 'Facebook', href: '#facebook', external: false, Icon: FacebookIcon },
+  { name: 'TikTok', href: '#tiktok', external: false, Icon: TikTokIcon },
   { name: 'Instagram', href: '#instagram', external: false, Icon: InstagramIcon },
   { name: 'Pinterest', href: '#pinterest', external: false, Icon: PinterestIcon },
   { name: 'YouTube', href: '#youtube', external: false, Icon: YouTubeIcon },

@@ -66,7 +66,7 @@ export default function TrackOrderClient() {
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
       <div className="text-center">
         <p className="text-[11px] font-semibold tracking-[0.16em] text-[var(--color-muted)] uppercase">
-          GUEST CHECKOUT · REAL-TIME D1 ORDER LOOKUP
+          GUEST CHECKOUT · REAL-TIME ORDER LOOKUP
         </p>
         <h1 className="mt-2 text-3xl font-semibold tracking-[0.08em] uppercase">
           TRACK YOUR ORDER

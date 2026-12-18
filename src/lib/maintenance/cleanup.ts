@@ -16,9 +16,15 @@ export interface MaintenanceHealthReport {
     turnstileConfigured: boolean;
     sapoConfigured: boolean;
     resendConfigured: boolean;
+    paypalEnabled: boolean;
     paypalConfigured: boolean;
     paypalMode: 'live' | 'sandbox';
+    stripeEnabled: boolean;
     stripeConfigured: boolean;
+    onepayEnabled: boolean;
+    onepayConfigured: boolean;
+    onepaySettlementCurrency: 'USD' | 'VND';
+    inquiryFallbackEnabled: boolean;
     gtmConfigured: boolean;
     ga4Configured: boolean;
     metaCapiConfigured: boolean;
@@ -39,7 +45,9 @@ export interface D1BackupSnapshot {
 export interface MaintenanceCleanupResult {
   ok: boolean;
   prunedPendingOrders: number;
+  prunedStaleInquiries: number;
   prunedBackInStock: number;
+  prunedWebhookEvents: number;
   ranAt: string;
 }
 
@@ -57,9 +65,26 @@ export async function getMaintenanceHealth(): Promise<MaintenanceHealthReport> {
     turnstileConfigured: Boolean(env.TURNSTILE_SECRET_KEY?.trim()),
     sapoConfigured: Boolean(env.SAPO_STORE_DOMAIN?.trim() && env.SAPO_API_KEY?.trim()),
     resendConfigured: Boolean(env.RESEND_API_KEY?.trim()),
+    paypalEnabled: (env.PAYPAL_ENABLED ?? 'false').trim().toLowerCase() === 'true',
     paypalConfigured: Boolean(env.PAYPAL_CLIENT_ID?.trim() && env.PAYPAL_CLIENT_SECRET?.trim()),
     paypalMode: (env.PAYPAL_ENV?.toLowerCase() === 'live' ? 'live' : 'sandbox') as 'live' | 'sandbox',
+    stripeEnabled: (env.STRIPE_ENABLED ?? 'false').trim().toLowerCase() === 'true',
     stripeConfigured: Boolean(env.STRIPE_SECRET_KEY?.trim()),
+    onepayEnabled: (env.ONEPAY_ENABLED ?? 'false').trim().toLowerCase() === 'true',
+    onepayConfigured: Boolean(
+      env.ONEPAY_BASE_URL?.trim() &&
+        env.ONEPAY_MERCHANT_ID?.trim() &&
+        env.ONEPAY_ACCESS_CODE?.trim() &&
+        env.ONEPAY_HASH_SECRET?.trim(),
+    ),
+    onepaySettlementCurrency:
+      ((env.ONEPAY_SETTLEMENT_CURRENCY ?? 'USD').trim().toUpperCase() === 'VND'
+        ? 'VND'
+        : 'USD') as 'USD' | 'VND',
+    inquiryFallbackEnabled:
+      env.CHECKOUT_INQUIRY_FALLBACK === undefined ||
+      env.CHECKOUT_INQUIRY_FALLBACK === '' ||
+      env.CHECKOUT_INQUIRY_FALLBACK.trim().toLowerCase() === 'true',
     gtmConfigured: Boolean(env.PUBLIC_GTM_ID?.trim()),
     ga4Configured: Boolean(env.PUBLIC_GA4_ID?.trim()),
     metaCapiConfigured: Boolean(
@@ -142,10 +167,18 @@ export async function runD1MaintenanceCleanup(): Promise<MaintenanceCleanupResul
   const ranAt = new Date().toISOString();
 
   if (!env.DB) {
-    return { ok: true, prunedPendingOrders: 0, prunedBackInStock: 0, ranAt };
+    return {
+      ok: true,
+      prunedPendingOrders: 0,
+      prunedStaleInquiries: 0,
+      prunedBackInStock: 0,
+      prunedWebhookEvents: 0,
+      ranAt,
+    };
   }
 
   const pendingCutoff = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+  const inquiryCutoff = new Date(Date.now() - 45 * 24 * 3600 * 1000).toISOString();
   const notifiedCutoff = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString();
 
   await env.DB.prepare(
@@ -160,16 +193,43 @@ export async function runD1MaintenanceCleanup(): Promise<MaintenanceCleanupResul
     .bind(pendingCutoff)
     .run();
 
+  // Prune stale unanswered checkout inquiries older than 45 days (data minimization)
+  await env.DB.prepare(
+    "DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE payment_status = 'pending_inquiry' AND created_at < ?)",
+  )
+    .bind(inquiryCutoff)
+    .run();
+
+  const inquiryRes = await env.DB.prepare(
+    "DELETE FROM orders WHERE payment_status = 'pending_inquiry' AND created_at < ?",
+  )
+    .bind(inquiryCutoff)
+    .run();
+
   const notifyRes = await env.DB.prepare(
     'DELETE FROM back_in_stock_subscriptions WHERE notified_at IS NOT NULL AND notified_at < ?',
   )
     .bind(notifiedCutoff)
     .run();
 
+  let prunedWebhookEvents = 0;
+  try {
+    const whRes = await env.DB.prepare(
+      'DELETE FROM payment_webhook_events WHERE created_at < ?',
+    )
+      .bind(notifiedCutoff)
+      .run();
+    prunedWebhookEvents = Number(whRes.meta?.changes ?? 0);
+  } catch {
+    /* table may not exist before migration 0002 */
+  }
+
   return {
     ok: true,
     prunedPendingOrders: Number(orderRes.meta?.changes ?? 0),
+    prunedStaleInquiries: Number(inquiryRes.meta?.changes ?? 0),
     prunedBackInStock: Number(notifyRes.meta?.changes ?? 0),
+    prunedWebhookEvents,
     ranAt,
   };
 }

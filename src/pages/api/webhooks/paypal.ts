@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { getWorkerEnv } from '../../../lib/env';
 import {
+  gatewayDisabledJsonResponse,
+  isPayPalEnabled,
   markOrderPaidIdempotent,
   verifyPayPalWebhookSignature,
 } from '../../../lib/payments';
@@ -20,9 +22,21 @@ interface PayPalWebhookEvent {
 }
 
 export const POST: APIRoute = async ({ request, url }) => {
+  const env = await getWorkerEnv();
+  if (!isPayPalEnabled(env)) {
+    return gatewayDisabledJsonResponse('paypal');
+  }
+
   let event: PayPalWebhookEvent;
   try {
-    event = (await request.json()) as PayPalWebhookEvent;
+    const raw = await request.text();
+    if (raw.length > 131_072) {
+      return new Response(
+        JSON.stringify({ received: false, error: 'Payload too large.' }),
+        { status: 413, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    event = JSON.parse(raw) as PayPalWebhookEvent;
   } catch {
     return new Response(
       JSON.stringify({ received: false, error: 'Malformed JSON body.' }),
@@ -30,13 +44,12 @@ export const POST: APIRoute = async ({ request, url }) => {
     );
   }
 
-  const env = await getWorkerEnv();
   const valid = await verifyPayPalWebhookSignature(env, request.headers, event);
 
   if (!valid) {
     return new Response(
       JSON.stringify({ received: false, error: 'Invalid PayPal webhook signature.' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } },
+      { status: 401, headers: { 'Content-Type': 'application/json' } },
     );
   }
 
@@ -55,6 +68,38 @@ export const POST: APIRoute = async ({ request, url }) => {
       JSON.stringify({ received: true, ignored: true, reason: 'Order not found' }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     );
+  }
+
+  // DB-level webhook event_id deduplication (prevents replay / duplicate processing)
+  if (env.DB && event.id) {
+    try {
+      const ins = await env.DB
+        .prepare(
+          `INSERT OR IGNORE INTO payment_webhook_events
+             (id, provider, event_id, event_type, order_id, status, created_at)
+           VALUES (?, 'paypal', ?, ?, ?, 'processed', ?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          event.id,
+          event.event_type ?? 'unknown',
+          order.id,
+          new Date().toISOString(),
+        )
+        .run();
+      if ((ins.meta?.changes ?? 1) === 0) {
+        return new Response(
+          JSON.stringify({
+            received: true,
+            orderNumber: order.orderNumber,
+            idempotent: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+    } catch {
+      /* fallback to atomic order guard */
+    }
   }
 
   if (

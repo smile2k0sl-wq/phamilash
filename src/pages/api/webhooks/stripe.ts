@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { getWorkerEnv } from '../../../lib/env';
 import {
+  gatewayDisabledJsonResponse,
+  isStripeEnabled,
   markOrderPaidIdempotent,
   verifyStripeWebhookSignature,
 } from '../../../lib/payments';
@@ -20,9 +22,19 @@ interface StripeWebhookEvent {
 }
 
 export const POST: APIRoute = async ({ request, url }) => {
-  const rawBody = await request.text();
-  const signature = request.headers.get('stripe-signature');
   const env = await getWorkerEnv();
+  if (!isStripeEnabled(env)) {
+    return gatewayDisabledJsonResponse('stripe');
+  }
+
+  const rawBody = await request.text();
+  if (rawBody.length > 131_072) {
+    return new Response(
+      JSON.stringify({ received: false, error: 'Payload too large.' }),
+      { status: 413, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+  const signature = request.headers.get('stripe-signature');
 
   const valid = await verifyStripeWebhookSignature(
     rawBody,
@@ -33,7 +45,7 @@ export const POST: APIRoute = async ({ request, url }) => {
   if (!valid) {
     return new Response(
       JSON.stringify({ received: false, error: 'Invalid Stripe webhook signature.' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } },
+      { status: 401, headers: { 'Content-Type': 'application/json' } },
     );
   }
 
@@ -65,6 +77,37 @@ export const POST: APIRoute = async ({ request, url }) => {
       JSON.stringify({ received: true, ignored: true, reason: 'Order not found' }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     );
+  }
+
+  if (env.DB && event.id) {
+    try {
+      const ins = await env.DB
+        .prepare(
+          `INSERT OR IGNORE INTO payment_webhook_events
+             (id, provider, event_id, event_type, order_id, status, created_at)
+           VALUES (?, 'stripe', ?, ?, ?, 'processed', ?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          event.id,
+          event.type ?? 'unknown',
+          order.id,
+          new Date().toISOString(),
+        )
+        .run();
+      if ((ins.meta?.changes ?? 1) === 0) {
+        return new Response(
+          JSON.stringify({
+            received: true,
+            orderNumber: order.orderNumber,
+            idempotent: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+    } catch {
+      /* fallback to atomic order guard */
+    }
   }
 
   if (event.type === 'checkout.session.completed') {

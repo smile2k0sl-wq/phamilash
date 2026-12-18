@@ -1,10 +1,5 @@
-import type { AdminOrder, AdminOrderItem } from '../repositories/types';
+import type { AdminOrder } from '../repositories/types';
 import { buildTrackOrderUrl, generateQrSvgMarkup } from './qr';
-
-type SapoAnnotatedItem = AdminOrderItem & {
-  sapoVariantId?: string | null;
-  sapoSku?: string | null;
-};
 
 function escapeHtml(value: string): string {
   return value
@@ -92,15 +87,7 @@ export function buildLuxuryPhamiLashInvoiceHtml(
     'Thank you for choosing Phami Lash. Every tray and studio tool is hand-inspected in Ho Chi Minh City prior to international dispatch.';
 
   const itemRows = order.items
-    .map((rawItem, idx) => {
-      const item = rawItem as SapoAnnotatedItem;
-      const sapoParts: string[] = [];
-      if (item.sapoSku?.trim()) {
-        sapoParts.push(`Sapo SKU: ${escapeHtml(item.sapoSku.trim())}`);
-      }
-      if (item.sapoVariantId?.trim()) {
-        sapoParts.push(`Sapo ID: ${escapeHtml(item.sapoVariantId.trim())}`);
-      }
+    .map((item, idx) => {
       const lineTotal = item.unitPriceCents * item.quantity;
 
       return `
@@ -108,13 +95,9 @@ export function buildLuxuryPhamiLashInvoiceHtml(
           <td class="col-no">${String(idx + 1).padStart(2, '0')}</td>
           <td class="col-desc">
             <div class="item-title">${escapeHtml(item.titleSnapshot)}</div>
-            <div class="item-meta">
-              ${item.variantSnapshot ? `<span>${escapeHtml(item.variantSnapshot)}</span><span class="dot">&middot;</span>` : ''}
-              <span class="sku-chip">SKU: ${escapeHtml(item.sku)}</span>
-            </div>
             ${
-              sapoParts.length > 0
-                ? `<div class="sapo-meta">${sapoParts.join(' &middot; ')}</div>`
+              item.variantSnapshot
+                ? `<div class="item-meta"><span>${escapeHtml(item.variantSnapshot)}</span></div>`
                 : ''
             }
           </td>

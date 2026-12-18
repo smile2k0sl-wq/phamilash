@@ -1,7 +1,17 @@
 import type { CloudflareWorkerEnv } from '../env';
 import type { AdminOrder } from '../repositories/types';
+import type {
+  GatewayCheckoutSession,
+  GatewayCreateCheckoutContext,
+  GatewayPublicStatus,
+  PaymentGatewayAdapter,
+} from './types';
 
 const STRIPE_API_BASE = 'https://api.stripe.com/v1';
+
+export function isStripeEnabled(env: CloudflareWorkerEnv): boolean {
+  return (env.STRIPE_ENABLED ?? 'false').trim().toLowerCase() === 'true';
+}
 
 export function isStripeConfigured(env: CloudflareWorkerEnv): boolean {
   return Boolean(env.STRIPE_SECRET_KEY?.trim());
@@ -216,3 +226,59 @@ export async function verifyStripeWebhookSignature(
 
   return v1Signatures.some((sig) => timingSafeEqualHex(sig, expected));
 }
+
+export const stripeGatewayAdapter: PaymentGatewayAdapter = {
+  provider: 'stripe',
+
+  isEnabled(env: CloudflareWorkerEnv): boolean {
+    return isStripeEnabled(env);
+  },
+
+  isConfigured(env: CloudflareWorkerEnv): boolean {
+    return isStripeConfigured(env);
+  },
+
+  getPublicStatus(env: CloudflareWorkerEnv): GatewayPublicStatus {
+    const enabled = isStripeEnabled(env);
+    const configured = isStripeConfigured(env);
+    let mode: GatewayPublicStatus['mode'] = 'disabled';
+    if (enabled) {
+      if (!configured) {
+        mode = 'unconfigured';
+      } else {
+        mode = env.STRIPE_SECRET_KEY?.trim().startsWith('sk_live_')
+          ? 'live'
+          : 'sandbox';
+      }
+    }
+    return {
+      provider: 'stripe',
+      enabled,
+      configured,
+      ready: enabled && configured,
+      mode,
+      settlementCurrency: 'USD',
+      guestCardSupported: true,
+    };
+  },
+
+  async createHostedCheckout(
+    ctx: GatewayCreateCheckoutContext,
+  ): Promise<GatewayCheckoutSession> {
+    if (!isStripeEnabled(ctx.env)) {
+      throw new Error('GATEWAY_DISABLED: Stripe is currently disabled.');
+    }
+    if (!isStripeConfigured(ctx.env)) {
+      throw new Error('GATEWAY_UNCONFIGURED: Stripe credentials are not configured.');
+    }
+    const created = await createStripeCheckoutSession(ctx.env, ctx.order, ctx.siteOrigin);
+    return {
+      provider: 'stripe',
+      gatewayOrderRef: created.sessionId,
+      redirectUrl: created.checkoutUrl,
+      settlementCurrency: 'USD',
+      settlementAmountMinor: ctx.order.totalCents,
+      settlementFxRate: 1,
+    };
+  },
+};

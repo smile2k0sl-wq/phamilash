@@ -105,7 +105,7 @@ export function OfficialPaymentIcon({
 export function PaymentProviderBadge({
   provider,
 }: {
-  provider: 'paypal' | 'stripe' | 'mock';
+  provider: 'paypal' | 'stripe' | 'onepay' | 'inquiry' | 'mock';
 }) {
   if (provider === 'paypal') {
     return (
@@ -121,6 +121,23 @@ export function PaymentProviderBadge({
         <OfficialPaymentIcon id="visa" className="h-[18px] w-[28px]" />
         <OfficialPaymentIcon id="master" className="h-[18px] w-[28px]" />
         <span>Stripe</span>
+      </span>
+    );
+  }
+  if (provider === 'onepay') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D7DD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#22201F]">
+        <OfficialPaymentIcon id="visa" className="h-[18px] w-[28px]" />
+        <OfficialPaymentIcon id="master" className="h-[18px] w-[28px]" />
+        <span>OnePAY</span>
+      </span>
+    );
+  }
+  if (provider === 'inquiry') {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E8D7DD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#22201F]">
+        <OfficialPaymentIcon id="visa" className="h-[18px] w-[28px]" />
+        <span>Invoice Inquiry</span>
       </span>
     );
   }

@@ -1,33 +1,27 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import { Lock, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, FileText, Lock, Mail, Printer, ShieldCheck } from 'lucide-react';
 import { OfficialPaymentIcon } from '../icons/BrandIcons';
+import { LEGAL_ENTITY } from '../../lib/data/legal';
 import type { EmailDispatchResult } from '../../lib/payments/email';
+import type { PaymentsConfigSnapshot } from '../../lib/payments/types';
 import type { AdminOrder } from '../../lib/repositories/types';
 import type { ServerCartCalculation } from '../../lib/utils/cart-pricing';
 import { COUNTRY_MARKETS, formatMoneyFromUsdCents } from '../../lib/utils/currency';
+import { openLuxuryPhamiLashInvoice } from '../../lib/utils/invoice-template';
 import OrderThankYouReceipt from '../storefront/OrderThankYouReceipt';
 import QuantityInput from '../storefront/QuantityInput';
 import { storefrontStore, useStorefront } from '../../lib/store/storefront-store';
 
-interface PaymentConfigResponse {
-  paypal: { configured: boolean; mode: string };
-  stripe: { configured: boolean; mode: string };
-  resend: { configured: boolean; mode: string };
-  chargedCurrency: 'USD';
-}
+type CheckoutSelection = 'paypal' | 'stripe' | 'onepay' | 'inquiry';
 
 export default function MockCheckoutClient() {
   const { items, orderNote, couponCode, market } = useStorefront();
   const [serverCart, setServerCart] = useState<ServerCartCalculation | null>(null);
-  const [paymentConfig, setPaymentConfig] = useState<PaymentConfigResponse | null>(
-    null,
+  const [paymentConfig, setPaymentConfig] = useState<PaymentsConfigSnapshot | null>(null);
+  const [shippingMethod, setShippingMethod] = useState<'standard' | 'express' | 'pickup'>(
+    'standard',
   );
-  const [shippingMethod, setShippingMethod] = useState<
-    'standard' | 'express' | 'pickup'
-  >('standard');
-  const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'stripe'>(
-    'paypal',
-  );
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutSelection>('inquiry');
 
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
@@ -35,11 +29,17 @@ export default function MockCheckoutClient() {
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [countryIso2, setCountryIso2] = useState(market.iso2);
+
+  // Privacy & Legal Consent (NEVER pre-ticked!)
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
+
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [completedOrder, setCompletedOrder] = useState<AdminOrder | null>(null);
   const [completedEmailInfo, setCompletedEmailInfo] =
     useState<EmailDispatchResult | null>(null);
+  const [inquiryOrder, setInquiryOrder] = useState<AdminOrder | null>(null);
 
   useEffect(() => {
     setCountryIso2(market.iso2);
@@ -47,9 +47,14 @@ export default function MockCheckoutClient() {
 
   useEffect(() => {
     fetch('/api/payments/config')
-      .then((res) => (res.ok ? (res.json() as Promise<PaymentConfigResponse>) : null))
+      .then((res) => (res.ok ? (res.json() as Promise<PaymentsConfigSnapshot>) : null))
       .then((data) => {
-        if (data) setPaymentConfig(data);
+        if (!data) return;
+        setPaymentConfig(data);
+        if (data.paypal.enabled) setPaymentMethod('paypal');
+        else if (data.onepay.enabled) setPaymentMethod('onepay');
+        else if (data.stripe.enabled) setPaymentMethod('stripe');
+        else setPaymentMethod('inquiry');
       })
       .catch(() => {});
   }, []);
@@ -75,6 +80,78 @@ export default function MockCheckoutClient() {
         order={completedOrder}
         emailInfo={completedEmailInfo}
       />
+    );
+  }
+
+  if (inquiryOrder) {
+    return (
+      <div className="w-full px-4 py-12 sm:px-6 lg:px-10 xl:px-12">
+        <div className="mx-auto max-w-3xl rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-sm sm:p-10">
+          <div className="flex items-center gap-3 text-emerald-700">
+            <CheckCircle2 className="h-7 w-7 shrink-0" />
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.16em] uppercase">
+                Order Request Received · Pro-Forma Invoice Ready
+              </p>
+              <h1 className="text-xl font-semibold text-[var(--color-ink)] sm:text-2xl">
+                Thank You! Reference #{inquiryOrder.orderNumber}
+              </h1>
+            </div>
+          </div>
+
+          <p className="mt-4 text-sm leading-relaxed text-[var(--color-muted)]">
+            Your order request has been saved securely under{' '}
+            <strong className="text-[var(--color-ink)]">{inquiryOrder.customerEmail}</strong>{' '}
+            (status: <strong>Pending Invoice Confirmation</strong>). Our export fulfillment team
+            will email your verified USD payment link and dispatch timeline within 24 business
+            hours. No card charge has been made.
+          </p>
+
+          <div className="mt-6 grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-4 text-xs sm:grid-cols-3">
+            <div>
+              <div className="text-[10px] font-semibold uppercase text-[var(--color-muted)]">
+                Order Reference
+              </div>
+              <div className="mt-1 font-mono font-semibold text-[var(--color-ink)]">
+                #{inquiryOrder.orderNumber}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase text-[var(--color-muted)]">
+                Estimated Total (USD)
+              </div>
+              <div className="mt-1 font-semibold text-[var(--color-brand-rose)]">
+                {formatMoneyFromUsdCents(inquiryOrder.totalCents, 'USD')} USD
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase text-[var(--color-muted)]">
+                Order Desk Contact
+              </div>
+              <div className="mt-1 font-medium text-[var(--color-ink)]">
+                {LEGAL_ENTITY.ordersEmail}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void openLuxuryPhamiLashInvoice(inquiryOrder)}
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[var(--color-btn-primary-bg)] px-6 text-xs font-semibold tracking-[0.12em] text-white uppercase whitespace-nowrap hover:opacity-90"
+            >
+              <Printer className="h-4 w-4" />
+              Download / Print Pro-Forma Invoice
+            </button>
+            <a
+              href="/collections/all"
+              className="inline-flex h-11 shrink-0 items-center rounded-full border border-[var(--color-border-strong)] px-6 text-xs font-semibold tracking-[0.12em] text-[var(--color-ink)] uppercase whitespace-nowrap hover:border-[var(--color-ink)]"
+            >
+              Continue Browsing
+            </a>
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -106,8 +183,24 @@ export default function MockCheckoutClient() {
     ? serverCart.totalUsdCents - serverCart.shippingUsdCents + shippingCents
     : 0;
 
+  const anyOnlineEnabled = Boolean(paymentConfig?.anyOnlineGatewayEnabled);
+  const inquiryEnabled = paymentConfig ? paymentConfig.inquiryFallback.enabled : true;
+  const onePayVndMode =
+    paymentMethod === 'onepay' &&
+    paymentConfig?.onepay.enabled &&
+    paymentConfig.onepay.settlementCurrency === 'VND';
+  const onePayVndRate = paymentConfig?.onepay.usdToVndRate ?? 25400;
+  const onePayVndTotal = Math.max(
+    1000,
+    Math.round(((finalUsdCents / 100) * onePayVndRate) / 1000) * 1000,
+  );
+
   const handleCheckoutSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!acceptedPolicies) {
+      setCheckoutError('Please review and accept our Privacy Policy and Terms of Service to continue.');
+      return;
+    }
     setSubmitting(true);
     setCheckoutError(null);
     try {
@@ -126,16 +219,23 @@ export default function MockCheckoutClient() {
           address,
           city,
           postalCode,
+          acceptedPolicies,
+          marketingOptIn,
         }),
       });
       const json = (await res.json()) as {
         ok?: boolean;
+        mode?: string;
         redirectUrl?: string;
         order?: AdminOrder;
         email?: EmailDispatchResult | null;
         error?: string;
       };
-      if (res.ok && json.ok && json.redirectUrl) {
+      if (res.ok && json.ok && json.mode === 'inquiry' && json.order) {
+        setInquiryOrder(json.order);
+        storefrontStore.clearCart();
+        setSubmitting(false);
+      } else if (res.ok && json.ok && json.redirectUrl) {
         window.location.href = json.redirectUrl;
       } else if (res.ok && json.ok && json.order) {
         setCompletedOrder(json.order);
@@ -147,38 +247,37 @@ export default function MockCheckoutClient() {
         setSubmitting(false);
       }
     } catch {
-      setCheckoutError('Network error while connecting to checkout gateway.');
+      setCheckoutError('Network error while connecting to checkout service.');
       setSubmitting(false);
     }
   };
 
-  const selectedGateway =
-    paymentMethod === 'paypal' ? paymentConfig?.paypal : paymentConfig?.stripe;
+  const canSubmit =
+    !submitting &&
+    acceptedPolicies &&
+    (anyOnlineEnabled || (paymentMethod === 'inquiry' && inquiryEnabled));
 
   return (
     <div className="w-full px-4 py-10 sm:px-6 lg:px-10 xl:px-12">
+      {/* Top Status Banner */}
       <div className="mb-8 rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas-blush)] px-5 py-3.5 text-center text-xs text-[var(--color-ink)]">
-        <strong>Secure Hosted USD Checkout:</strong>{' '}
-        {selectedGateway?.configured ? (
+        {anyOnlineEnabled ? (
           <span>
-            Connected to{' '}
-            <strong className="uppercase">
-              {paymentMethod} ({selectedGateway.mode})
-            </strong>
-            . You will be redirected to complete payment securely in USD.
+            <strong>Secure Hosted Checkout:</strong> All card details are entered exclusively on
+            our certified payment partner’s encrypted checkout page — Phami Lash never stores raw
+            card numbers.
           </span>
         ) : (
           <span>
-            Running in <strong>Local Sandbox Simulator</strong> (add PayPal / Stripe Sandbox
-            keys to <code>.dev.vars</code> to redirect to live Sandbox checkout).
+            <strong>Online Payment Activation in Progress:</strong> Card &amp; PayPal online
+            checkout is currently completing merchant verification. You can submit an{' '}
+            <strong>Order Invoice Request</strong> below to lock in your quote and receive an
+            official USD invoice by email.
           </span>
         )}
       </div>
 
-      <form
-        onSubmit={handleCheckoutSubmit}
-        className="grid gap-10 lg:grid-cols-12"
-      >
+      <form onSubmit={handleCheckoutSubmit} className="grid gap-10 lg:grid-cols-12">
         {/* Left: Shipping & Payment */}
         <div className="space-y-8 lg:col-span-7">
           <div>
@@ -188,7 +287,7 @@ export default function MockCheckoutClient() {
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="text-[11px] font-semibold tracking-[0.1em] uppercase">
-                  Email Address
+                  Email Address *
                 </label>
                 <input
                   type="email"
@@ -201,7 +300,7 @@ export default function MockCheckoutClient() {
               </div>
               <div className="sm:col-span-2">
                 <label className="text-[11px] font-semibold tracking-[0.1em] uppercase">
-                  Full Name / Studio Name
+                  Full Name / Studio Name *
                 </label>
                 <input
                   type="text"
@@ -222,7 +321,7 @@ export default function MockCheckoutClient() {
                     setCountryIso2(e.target.value);
                     storefrontStore.setCountry(e.target.value);
                   }}
-                  className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
+                  className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 pr-8 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
                 >
                   {COUNTRY_MARKETS.map((m) => (
                     <option key={m.iso2} value={m.iso2}>
@@ -233,7 +332,7 @@ export default function MockCheckoutClient() {
               </div>
               <div className="sm:col-span-2">
                 <label className="text-[11px] font-semibold tracking-[0.1em] uppercase">
-                  Street Address {shippingMethod === 'pickup' ? '(Optional for Pickup)' : ''}
+                  Street Address {shippingMethod === 'pickup' ? '(Optional for Pickup)' : '*'}
                 </label>
                 <input
                   type="text"
@@ -250,7 +349,7 @@ export default function MockCheckoutClient() {
               </div>
               <div>
                 <label className="text-[11px] font-semibold tracking-[0.1em] uppercase">
-                  City {shippingMethod === 'pickup' ? '(Optional)' : ''}
+                  City {shippingMethod === 'pickup' ? '(Optional)' : '*'}
                 </label>
                 <input
                   type="text"
@@ -263,7 +362,7 @@ export default function MockCheckoutClient() {
               </div>
               <div>
                 <label className="text-[11px] font-semibold tracking-[0.1em] uppercase">
-                  Postal / ZIP Code {shippingMethod === 'pickup' ? '(Optional)' : ''}
+                  Postal / ZIP Code {shippingMethod === 'pickup' ? '(Optional)' : '*'}
                 </label>
                 <input
                   type="text"
@@ -350,7 +449,7 @@ export default function MockCheckoutClient() {
                         Store Showroom Pickup — Ho Chi Minh City
                       </strong>
                       <span className="text-[var(--color-muted)]">
-                        497/4 Pham Van Chieu, Go Vap · Ready in 2–4 hours (Mon–Sat, 9 AM – 6 PM ICT)
+                        {LEGAL_ENTITY.addressEn} · Ready in 2–4 hours ({LEGAL_ENTITY.businessHoursEn})
                       </span>
                     </span>
                   </span>
@@ -362,101 +461,235 @@ export default function MockCheckoutClient() {
             </div>
           )}
 
-          {/* Payment Gateway Selection (PayPal + Stripe, USD) */}
+          {/* 3. Payment Method Selection */}
           <div>
             <h2 className="text-xl font-semibold tracking-[0.1em] uppercase">
-              3. Payment Gateway (Charged in USD)
+              3. Payment Method
             </h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                data-testid="checkout-provider-paypal"
-                onClick={() => setPaymentMethod('paypal')}
-                className={`rounded-xl border p-4 text-left text-xs transition ${
-                  paymentMethod === 'paypal'
-                    ? 'border-[var(--color-brand-rose)] bg-[var(--color-surface-alt)] font-semibold ring-1 ring-[var(--color-brand-rose)]/30'
-                    : 'border-[var(--color-border-strong)] bg-white hover:border-[var(--color-ink)]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2 uppercase">
-                    <OfficialPaymentIcon id="paypal" className="h-5 w-8" />
-                    <span>PayPal / Pay in 4</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] uppercase">
-                    {paymentConfig?.paypal.configured
-                      ? paymentConfig.paypal.mode
-                      : 'sandbox sim'}
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center gap-1.5">
-                  <OfficialPaymentIcon id="paypal" className="h-4 w-7" />
-                  <OfficialPaymentIcon id="sezzle" className="h-4 w-7" />
-                  <span className="ml-1 font-light text-[var(--color-muted)]">
-                    Hosted PayPal checkout (USD)
-                  </span>
-                </div>
-              </button>
 
-              <button
-                type="button"
-                data-testid="checkout-provider-stripe"
-                onClick={() => setPaymentMethod('stripe')}
-                className={`rounded-xl border p-4 text-left text-xs transition ${
-                  paymentMethod === 'stripe'
-                    ? 'border-[var(--color-brand-rose)] bg-[var(--color-surface-alt)] font-semibold ring-1 ring-[var(--color-brand-rose)]/30'
-                    : 'border-[var(--color-border-strong)] bg-white hover:border-[var(--color-ink)]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 uppercase">
-                    <OfficialPaymentIcon id="visa" className="h-5 w-8" />
-                    <span>Stripe (Cards &amp; Wallets)</span>
-                  </span>
-                  <span className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] uppercase">
-                    {paymentConfig?.stripe.configured
-                      ? paymentConfig.stripe.mode
-                      : 'sandbox sim'}
-                  </span>
+            {anyOnlineEnabled ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {paymentConfig?.paypal.enabled && (
+                  <button
+                    type="button"
+                    data-testid="checkout-provider-paypal"
+                    onClick={() => setPaymentMethod('paypal')}
+                    className={`rounded-xl border p-4 text-left text-xs transition ${
+                      paymentMethod === 'paypal'
+                        ? 'border-[var(--color-brand-rose)] bg-[var(--color-surface-alt)] font-semibold ring-1 ring-[var(--color-brand-rose)]/30'
+                        : 'border-[var(--color-border-strong)] bg-white hover:border-[var(--color-ink)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 uppercase">
+                        <OfficialPaymentIcon id="paypal" className="h-5 w-8" />
+                        <span>PayPal &amp; Debit / Credit Card</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] uppercase">
+                        USD
+                      </span>
+                    </div>
+                    <p className="mt-2 font-normal leading-relaxed text-[var(--color-muted)]">
+                      Pay with your PayPal balance or checkout as a guest with Visa/Mastercard
+                      (guest card availability depends on PayPal regional &amp; session eligibility).
+                    </p>
+                  </button>
+                )}
+
+                {paymentConfig?.onepay.enabled && (
+                  <button
+                    type="button"
+                    data-testid="checkout-provider-onepay"
+                    onClick={() => setPaymentMethod('onepay')}
+                    className={`rounded-xl border p-4 text-left text-xs transition ${
+                      paymentMethod === 'onepay'
+                        ? 'border-[var(--color-brand-rose)] bg-[var(--color-surface-alt)] font-semibold ring-1 ring-[var(--color-brand-rose)]/30'
+                        : 'border-[var(--color-border-strong)] bg-white hover:border-[var(--color-ink)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 uppercase">
+                        <OfficialPaymentIcon id="visa" className="h-5 w-8" />
+                        <span>OnePAY International Cards</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] uppercase">
+                        {paymentConfig.onepay.settlementCurrency}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <OfficialPaymentIcon id="visa" className="h-4 w-7" />
+                      <OfficialPaymentIcon id="master" className="h-4 w-7" />
+                      <OfficialPaymentIcon id="american_express" className="h-4 w-7" />
+                    </div>
+                  </button>
+                )}
+
+                {paymentConfig?.stripe.enabled && (
+                  <button
+                    type="button"
+                    data-testid="checkout-provider-stripe"
+                    onClick={() => setPaymentMethod('stripe')}
+                    className={`rounded-xl border p-4 text-left text-xs transition ${
+                      paymentMethod === 'stripe'
+                        ? 'border-[var(--color-brand-rose)] bg-[var(--color-surface-alt)] font-semibold ring-1 ring-[var(--color-brand-rose)]/30'
+                        : 'border-[var(--color-border-strong)] bg-white hover:border-[var(--color-ink)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 uppercase">
+                        <OfficialPaymentIcon id="visa" className="h-5 w-8" />
+                        <span>Stripe (Cards &amp; Wallets)</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] uppercase">
+                        USD
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <OfficialPaymentIcon id="visa" className="h-4 w-7" />
+                      <OfficialPaymentIcon id="master" className="h-4 w-7" />
+                      <OfficialPaymentIcon id="american_express" className="h-4 w-7" />
+                      <OfficialPaymentIcon id="apple_pay" className="h-4 w-7" />
+                      <OfficialPaymentIcon id="google_pay" className="h-4 w-7" />
+                    </div>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-[var(--color-border-strong)] bg-white p-5">
+                <div className="flex items-start gap-3">
+                  <FileText className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-brand-rose)]" />
+                  <div className="space-y-2 text-xs leading-relaxed text-[var(--color-muted)]">
+                    <p className="text-sm font-semibold text-[var(--color-ink)]">
+                      Online Payment Gateways Activating Soon
+                    </p>
+                    <p>
+                      Our online PayPal, OnePAY, and international card gateways are completing
+                      final merchant verification. No credit card details are collected on this
+                      page.
+                    </p>
+                    {inquiryEnabled ? (
+                      <p className="text-[var(--color-ink)]">
+                        <strong>Order Invoice Request:</strong> Submit your cart below to reserve a
+                        server-verified USD pro-forma invoice and receive an official payment link
+                        at <strong>{LEGAL_ENTITY.ordersEmail}</strong> within 24 hours.
+                      </p>
+                    ) : (
+                      <p>
+                        Please contact{' '}
+                        <a
+                          href={`mailto:${LEGAL_ENTITY.ordersEmail}`}
+                          className="font-semibold text-[var(--color-brand-rose)] underline"
+                        >
+                          {LEGAL_ENTITY.ordersEmail}
+                        </a>{' '}
+                        or WhatsApp {LEGAL_ENTITY.hotlineInternational} to place your studio order.
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <OfficialPaymentIcon id="visa" className="h-4 w-7" />
-                  <OfficialPaymentIcon id="master" className="h-4 w-7" />
-                  <OfficialPaymentIcon id="american_express" className="h-4 w-7" />
-                  <OfficialPaymentIcon id="apple_pay" className="h-4 w-7" />
-                  <OfficialPaymentIcon id="google_pay" className="h-4 w-7" />
+              </div>
+            )}
+
+            {/* Clear Dual USD + VND disclosure when OnePAY settles in VND */}
+            {onePayVndMode && (
+              <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-blue-950">
+                <div className="font-semibold">
+                  OnePAY Settlement Currency Notice (USD → VND)
                 </div>
-              </button>
-            </div>
+                <p className="mt-1">
+                  Order total: <strong>{formatMoneyFromUsdCents(finalUsdCents, 'USD')} USD</strong>{' '}
+                  · Settled via OnePAY at{' '}
+                  <strong>{onePayVndTotal.toLocaleString('en-US')} VND</strong> (indicative rate: 1
+                  USD = {onePayVndRate.toLocaleString('en-US')} VND).
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* 4. Explicit Un-Ticked Privacy & Terms Consent (VN & International Compliance) */}
+          <div className="space-y-3 rounded-2xl border border-[var(--color-border)] bg-white p-4 text-xs">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedPolicies}
+                onChange={(e) => setAcceptedPolicies(e.target.checked)}
+                data-testid="checkout-consent-policies"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-brand-rose)]"
+              />
+              <span className="leading-relaxed text-[var(--color-ink)]">
+                I have read and agree to the{' '}
+                <a
+                  href="/pages/privacy-policy"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[var(--color-brand-rose)] underline"
+                >
+                  Privacy Policy
+                </a>{' '}
+                and{' '}
+                <a
+                  href="/pages/terms-and-conditions"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-[var(--color-brand-rose)] underline"
+                >
+                  Terms of Service
+                </a>{' '}
+                (required). *
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={marketingOptIn}
+                onChange={(e) => setMarketingOptIn(e.target.checked)}
+                data-testid="checkout-consent-marketing"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-brand-rose)]"
+              />
+              <span className="leading-relaxed text-[var(--color-muted)]">
+                Send me occasional studio restock drops and lash artist offers by email (optional —
+                unsubscribe anytime).
+              </span>
+            </label>
           </div>
 
           {checkoutError && (
-            <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-[var(--color-danger)]">
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-[var(--color-danger)]">
               {checkoutError}
             </div>
           )}
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={!canSubmit}
             data-testid="mock-checkout-submit"
-            className="flex h-12 w-full items-center justify-center gap-2 bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90 disabled:opacity-50"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Lock className="h-4 w-4" />
+            {paymentMethod === 'inquiry' ? (
+              <Mail className="h-4 w-4" />
+            ) : (
+              <Lock className="h-4 w-4" />
+            )}
             <span>
               {submitting
-                ? `Connecting to ${paymentMethod.toUpperCase()}...`
-                : `Pay ${formatMoneyFromUsdCents(finalUsdCents, 'USD')} USD with ${paymentMethod.toUpperCase()}`}
+                ? paymentMethod === 'inquiry'
+                  ? 'Saving Order Invoice Request...'
+                  : `Connecting to ${paymentMethod.toUpperCase()}...`
+                : paymentMethod === 'inquiry'
+                  ? `Request USD Pro-Forma Invoice (${formatMoneyFromUsdCents(finalUsdCents, 'USD')} USD)`
+                  : onePayVndMode
+                    ? `Continue to OnePAY (${formatMoneyFromUsdCents(finalUsdCents, 'USD')} USD / ${onePayVndTotal.toLocaleString('en-US')} VND)`
+                    : `Continue to ${paymentMethod.toUpperCase()} (${formatMoneyFromUsdCents(finalUsdCents, 'USD')} USD)`}
             </span>
           </button>
         </div>
 
         {/* Right: Authoritative Server Order Summary */}
         <aside className="lg:col-span-5">
-          <div className="border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-6">
-            <h2 className="text-xs font-semibold tracking-[0.16em] uppercase">
-              Order Summary
-            </h2>
+          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-6">
+            <h2 className="text-xs font-semibold tracking-[0.16em] uppercase">Order Summary</h2>
             {serverCart && (
               <>
                 <ul className="mt-4 divide-y divide-[var(--color-border)]">
@@ -492,27 +725,20 @@ export default function MockCheckoutClient() {
 
                 {orderNote && (
                   <div className="mt-3 rounded-lg border border-[var(--color-border)] bg-white p-3 text-xs">
-                    <span className="font-semibold uppercase">Order Note:</span>{' '}
-                    {orderNote}
+                    <span className="font-semibold uppercase">Order Note:</span> {orderNote}
                   </div>
                 )}
 
                 <div className="mt-4 space-y-2 border-t border-[var(--color-border)] pt-4 text-xs">
                   <div className="flex justify-between">
                     <span className="text-[var(--color-muted)]">Subtotal (USD)</span>
-                    <span>
-                      {formatMoneyFromUsdCents(serverCart.subtotalUsdCents, 'USD')}
-                    </span>
+                    <span>{formatMoneyFromUsdCents(serverCart.subtotalUsdCents, 'USD')}</span>
                   </div>
                   {serverCart.tieredDiscountUsdCents > 0 && (
                     <div className="flex justify-between text-[var(--color-success)]">
                       <span>{serverCart.tieredDiscountLabel}</span>
                       <span>
-                        -
-                        {formatMoneyFromUsdCents(
-                          serverCart.tieredDiscountUsdCents,
-                          'USD',
-                        )}
+                        -{formatMoneyFromUsdCents(serverCart.tieredDiscountUsdCents, 'USD')}
                       </span>
                     </div>
                   )}
@@ -520,11 +746,7 @@ export default function MockCheckoutClient() {
                     <div className="flex justify-between text-[var(--color-success)]">
                       <span>Promo ({serverCart.couponCode})</span>
                       <span>
-                        -
-                        {formatMoneyFromUsdCents(
-                          serverCart.couponDiscountUsdCents,
-                          'USD',
-                        )}
+                        -{formatMoneyFromUsdCents(serverCart.couponDiscountUsdCents, 'USD')}
                       </span>
                     </div>
                   )}
@@ -537,14 +759,19 @@ export default function MockCheckoutClient() {
                     </span>
                   </div>
                   <div className="flex justify-between border-t border-[var(--color-border)] pt-3 text-base font-semibold">
-                    <span>Total Charged (USD)</span>
+                    <span>Total (USD)</span>
                     <span>{formatMoneyFromUsdCents(finalUsdCents, 'USD')} USD</span>
                   </div>
+                  {onePayVndMode && (
+                    <div className="flex justify-between text-xs font-semibold text-blue-900">
+                      <span>OnePAY Settlement (VND)</span>
+                      <span>{onePayVndTotal.toLocaleString('en-US')} VND</span>
+                    </div>
+                  )}
                   {market.currencyCode !== 'USD' && (
                     <div className="text-[11px] text-[var(--color-muted)]">
-                      Display estimate: ~
-                      {formatMoneyFromUsdCents(finalUsdCents, market.currencyCode)}.
-                      All orders are processed in USD.
+                      Display estimate: ~{formatMoneyFromUsdCents(finalUsdCents, market.currencyCode)}.
+                      Authoritative store pricing is calculated in USD.
                     </div>
                   )}
                 </div>
@@ -552,8 +779,8 @@ export default function MockCheckoutClient() {
                 <div className="mt-5 flex items-center gap-2 text-[11px] text-[var(--color-muted)]">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-success)]" />
                   <span>
-                    Server-verified USD pricing · Atomic stock reservation &amp; webhook
-                    idempotency.
+                    Zero card data stored on Phami Lash servers · Verified USD pricing &amp;
+                    encrypted hosted checkout.
                   </span>
                 </div>
               </>
