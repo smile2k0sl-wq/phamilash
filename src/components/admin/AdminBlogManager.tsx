@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ExternalLink, ImagePlus, Loader2, Maximize2, Minimize2, Plus, RefreshCw, Save, Search, Sparkles, Trash2, X } from 'lucide-react';
 import type { Product } from '../../lib/types';
+import { ADMIN_IMAGE_SPECS, inspectImageFileAgainstSpec } from '../../lib/admin/image-specs';
 
 interface Props {
   products: Product[];
@@ -425,12 +426,17 @@ export default function AdminBlogManager({ products, onToast }: Props) {
 
   const uploadCover = async (file: File) => {
     setUploading(true);
+    const check = await inspectImageFileAgainstSpec(file, 'blogCover');
     const url = await uploadImage(file);
     setUploading(false);
     if (coverRef.current) coverRef.current.value = '';
     if (url) {
       set('coverImageUrl', url);
-      onToast('Đã tải ảnh bìa lên R2.');
+      onToast(
+        check?.warningVi
+          ? `Đã tải ảnh bìa lên R2. ${check.warningVi}`
+          : `Đã tải ảnh bìa (${check ? `${check.width}×${check.height}px` : 'chuẩn'}) lên R2.`,
+      );
     }
   };
 
@@ -994,7 +1000,12 @@ export default function AdminBlogManager({ products, onToast }: Props) {
 
         {/* Cover image */}
         <div className={`${card} space-y-3`}>
-          <h3 className="text-sm font-semibold text-slate-800">Ảnh bìa bài viết (Cover Image R2)</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-800">Ảnh bìa bài viết (Cover Image R2)</h3>
+            <span className="rounded-full bg-[#fdf7f9] px-2.5 py-0.5 text-[11px] font-medium text-[#5c3040] ring-1 ring-[#e6d5dc]">
+              Chuẩn: {ADMIN_IMAGE_SPECS.blogCover.recommendedSize} · {ADMIN_IMAGE_SPECS.blogCover.aspectRatioLabel}
+            </span>
+          </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div className="relative aspect-video overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
               {form.coverImageUrl ? (

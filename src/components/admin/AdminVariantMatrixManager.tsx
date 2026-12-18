@@ -479,7 +479,7 @@ export default function AdminVariantMatrixManager({
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-100 bg-[#faf9fa] p-3">
           <input
-            className="h-9 min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-[#8f3855] focus:outline-none"
+            className="h-9 min-w-0 w-full flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs focus:border-[#8f3855] focus:outline-none sm:min-w-[180px]"
             placeholder="Lọc theo SKU / độ cong / độ dài / mã Sapo..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}

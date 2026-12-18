@@ -5,6 +5,7 @@ export interface CloudflareWorkerEnv {
   SITE_NAME?: string;
   PUBLIC_SITE_URL?: string;
   DB?: D1Database;
+  SESSION?: KVNamespace;
   MEDIA_BUCKET?: R2Bucket;
   AI?: { run: (model: string, input: Record<string, unknown>) => Promise<unknown> };
   // Payment Feature Flags (ALL real payment gateways default to false in production!)

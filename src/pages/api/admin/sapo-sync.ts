@@ -1,5 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { APIRoute } from 'astro';
+import { invalidateCatalogCache } from '../../../lib/cache/catalog-cache';
 import { getWorkerEnv } from '../../../lib/env';
 import { resolveCommerceRepository } from '../../../lib/repositories';
 import {
@@ -49,6 +50,9 @@ export const POST: APIRoute = async ({ request }) => {
     if (action === 'pull_inventory') {
       const env = await getWorkerEnv();
       const result = await pullAllSapoInventoryToD1({ db: env.DB });
+      if (result.ok) {
+        await invalidateCatalogCache(env.SESSION, ['products']);
+      }
       return json(result, result.ok ? 200 : 502);
     }
 

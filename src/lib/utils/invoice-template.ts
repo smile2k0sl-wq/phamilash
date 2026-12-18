@@ -907,49 +907,30 @@ export async function openLuxuryPhamiLashInvoice(
 }
 
 /**
- * Opens a single print-ready window containing multiple Luxury Phami Lash Invoices
- * separated cleanly by CSS page breaks so staff can print 20–50 orders in one batch.
+ * Stitches multiple rendered single-invoice HTML documents into a single print-ready
+ * batch HTML document with clean page breaks between orders.
  */
-export async function openBatchLuxuryInvoices(
-  orders: AdminOrder[],
-  onPopupBlocked?: () => void,
-): Promise<void> {
-  if (typeof window === 'undefined' || orders.length === 0) return;
-  if (orders.length === 1) {
-    await openLuxuryPhamiLashInvoice(orders[0], onPopupBlocked);
-    return;
-  }
-
-  const origin = window.location.origin;
-  const renderedDocs = await Promise.all(
-    orders.map(async (order) => {
-      let qrSvg = '';
-      try {
-        const trackUrl = buildTrackOrderUrl(origin, order.orderNumber, order.customerEmail);
-        qrSvg = await generateQrSvgMarkup(trackUrl);
-      } catch {
-        qrSvg = '';
-      }
-      return buildLuxuryPhamiLashInvoiceHtml(order, origin, qrSvg);
-    }),
-  );
-
-  // Extract head/styles from the first invoice and stitch every <article class="invoice-sheet"> together
-  const firstDoc = renderedDocs[0];
+export function buildBatchLuxuryInvoicesHtml(
+  renderedDocs: string[],
+  orderCount = renderedDocs.length,
+): string {
+  const firstDoc = renderedDocs[0] ?? '';
   const headMatch = firstDoc.match(/<head>([\s\S]*?)<\/head>/i);
   const headHtml = headMatch ? headMatch[1] : '';
   const sheetsHtml = renderedDocs
     .map((doc, idx) => {
-      const artMatch = doc.match(/<article class="invoice-sheet">[\s\S]*?<\/article>/i);
+      const artMatch = doc.match(
+        /<article\s+class="(?:sheet|invoice-sheet)"[^>]*>[\s\S]*?<\/article>/i,
+      );
       const sheet = artMatch ? artMatch[0] : '';
       return `<div class="batch-invoice-wrap${idx < renderedDocs.length - 1 ? ' batch-break' : ''}">${sheet}</div>`;
     })
     .join('\n');
 
-  const batchHtml = `<!doctype html>
+  return `<!doctype html>
 <html lang="en">
 <head>
-  ${headHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>Phami Lash Batch Invoices (${orders.length} orders)</title>`)}
+  ${headHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>Phami Lash Batch Invoices (${orderCount} orders)</title>`)}
   <style>
     .batch-toolbar {
       max-width: 820px;
@@ -983,8 +964,8 @@ export async function openBatchLuxuryInvoices(
 </head>
 <body>
   <div class="batch-toolbar">
-    <span><strong>Phami Lash Batch Print</strong> &middot; ${orders.length} Luxury Invoices ready</span>
-    <button type="button" onclick="window.print()">Print All (${orders.length})</button>
+    <span><strong>Phami Lash Batch Print</strong> &middot; ${orderCount} Luxury Invoices ready</span>
+    <button type="button" onclick="window.print()">Print All (${orderCount})</button>
   </div>
   ${sheetsHtml}
   <script>
@@ -997,6 +978,37 @@ export async function openBatchLuxuryInvoices(
   </script>
 </body>
 </html>`;
+}
+
+/**
+ * Opens a single print-ready window containing multiple Luxury Phami Lash Invoices
+ * separated cleanly by CSS page breaks so staff can print 20–50 orders in one batch.
+ */
+export async function openBatchLuxuryInvoices(
+  orders: AdminOrder[],
+  onPopupBlocked?: () => void,
+): Promise<void> {
+  if (typeof window === 'undefined' || orders.length === 0) return;
+  if (orders.length === 1) {
+    await openLuxuryPhamiLashInvoice(orders[0], onPopupBlocked);
+    return;
+  }
+
+  const origin = window.location.origin;
+  const renderedDocs = await Promise.all(
+    orders.map(async (order) => {
+      let qrSvg = '';
+      try {
+        const trackUrl = buildTrackOrderUrl(origin, order.orderNumber, order.customerEmail);
+        qrSvg = await generateQrSvgMarkup(trackUrl);
+      } catch {
+        qrSvg = '';
+      }
+      return buildLuxuryPhamiLashInvoiceHtml(order, origin, qrSvg);
+    }),
+  );
+
+  const batchHtml = buildBatchLuxuryInvoicesHtml(renderedDocs, orders.length);
 
   const blob = new Blob([batchHtml], { type: 'text/html;charset=utf-8' });
   const blobUrl = URL.createObjectURL(blob);

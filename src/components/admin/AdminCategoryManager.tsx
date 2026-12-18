@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ImagePlus, Pencil, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { ADMIN_IMAGE_SPECS, inspectImageFileAgainstSpec } from '../../lib/admin/image-specs';
 
 interface Props {
   onRefreshOverview: () => Promise<void>;
@@ -109,6 +110,7 @@ export default function AdminCategoryManager({ onRefreshOverview, onToast }: Pro
   const upload = async (file: File) => {
     setUploading(true);
     try {
+      const check = await inspectImageFileAgainstSpec(file, 'categoryCover');
       const fd = new FormData();
       fd.append('file', file);
       fd.append('folder', 'categories');
@@ -119,7 +121,11 @@ export default function AdminCategoryManager({ onRefreshOverview, onToast }: Pro
         return;
       }
       setForm((f) => ({ ...f, imageUrl: data.url ?? '' }));
-      onToast('Đã tải ảnh đại diện lên R2.');
+      onToast(
+        check?.warningVi
+          ? `Đã tải ảnh danh mục lên R2. ${check.warningVi}`
+          : `Đã tải ảnh đại diện (${check ? `${check.width}×${check.height}px` : 'chuẩn'}) lên R2.`,
+      );
     } catch {
       onToast('Lỗi mạng khi tải ảnh.');
     } finally {
@@ -233,6 +239,9 @@ export default function AdminCategoryManager({ onRefreshOverview, onToast }: Pro
           </Field>
           <div>
             <span className="mb-1 block text-xs font-medium text-slate-600">Ảnh đại diện</span>
+            <p className="mb-2 text-[11px] text-slate-500">
+              Chuẩn: <strong>{ADMIN_IMAGE_SPECS.categoryCover.recommendedSize}</strong> · {ADMIN_IMAGE_SPECS.categoryCover.aspectRatioLabel} · {ADMIN_IMAGE_SPECS.categoryCover.formatLabel}
+            </p>
             {form.imageUrl ? (
               <div className="relative mb-2 aspect-[16/9] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                 <img src={form.imageUrl} alt="" className="h-full w-full object-cover" />

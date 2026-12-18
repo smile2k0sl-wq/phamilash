@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Images, Star, Trash2, UploadCloud, X, ZoomIn } from 'lucide-react';
+import { ADMIN_IMAGE_SPECS, inspectImageFileAgainstSpec } from '../../lib/admin/image-specs';
 
 interface Props {
   images: string[];
@@ -54,9 +55,12 @@ export default function AdminProductMediaManager({ images, onChange, onToast, fo
     }
     let next = [...imagesRef.current];
     let ok = 0;
+    const warnings: string[] = [];
     for (let i = 0; i < list.length; i++) {
       setProgress({ current: i + 1, total: list.length });
       try {
+        const check = await inspectImageFileAgainstSpec(list[i], 'productGallery');
+        if (check?.warningVi) warnings.push(check.warningVi);
         const fd = new FormData();
         fd.append('file', list[i]);
         fd.append('folder', folder);
@@ -74,7 +78,13 @@ export default function AdminProductMediaManager({ images, onChange, onToast, fo
       }
     }
     setProgress(null);
-    if (ok) onToast(`Đã tải lên ${ok}/${list.length} ảnh.`);
+    if (ok) {
+      onToast(
+        warnings.length > 0
+          ? `Đã tải ${ok}/${list.length} ảnh. ${warnings[0]}`
+          : `Đã tải lên ${ok}/${list.length} ảnh đúng chuẩn.`,
+      );
+    }
   };
 
   const move = (from: number, to: number) => {
@@ -153,7 +163,11 @@ export default function AdminProductMediaManager({ images, onChange, onToast, fo
         <p className="mt-1 text-sm font-medium text-slate-700">
           {progress ? `Đang tải ảnh ${progress.current}/${progress.total}...` : 'Kéo thả nhiều ảnh vào đây hoặc bấm để chọn'}
         </p>
-        <p className="text-xs text-slate-500">JPG, PNG, WebP, AVIF — tối đa 5MB / ảnh</p>
+        <p className="text-xs text-slate-500">
+          Chuẩn ảnh SP: <strong>{ADMIN_IMAGE_SPECS.productGallery.recommendedSize}</strong> · Tỷ lệ{' '}
+          {ADMIN_IMAGE_SPECS.productGallery.aspectRatioLabel} · {ADMIN_IMAGE_SPECS.productGallery.formatLabel} (
+          {ADMIN_IMAGE_SPECS.productGallery.maxSizeLabel})
+        </p>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
@@ -185,7 +199,7 @@ export default function AdminProductMediaManager({ images, onChange, onToast, fo
         />
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
         <input
           value={urlInput}
           onChange={(e) => setUrlInput(e.target.value)}
@@ -196,7 +210,7 @@ export default function AdminProductMediaManager({ images, onChange, onToast, fo
             }
           }}
           placeholder="Dán đường dẫn ảnh (URL)"
-          className="h-10 flex-1 rounded-lg border border-slate-300 px-3.5 text-sm"
+          className="h-10 min-w-0 w-full flex-1 rounded-lg border border-slate-300 px-3.5 text-sm"
         />
         <button
           type="button"

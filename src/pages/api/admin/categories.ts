@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { invalidateCatalogCache } from '../../../lib/cache/catalog-cache';
 import { getWorkerEnv } from '../../../lib/env';
 import { resolveCommerceRepository } from '../../../lib/repositories';
 
@@ -95,6 +96,7 @@ export const POST: APIRoute = async ({ request }) => {
     const message = error instanceof Error ? error.message : 'Không thể lưu danh mục.';
     return json({ ok: false, error: message }, 400);
   }
+  await invalidateCatalogCache(env.SESSION, ['categories', 'products']);
   return json({ ok: true, category: { id, slug, name, description, imageUrl, sortOrder } });
 };
 
@@ -118,5 +120,6 @@ export const DELETE: APIRoute = async ({ url }) => {
     );
   }
   await env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
+  await invalidateCatalogCache(env.SESSION, ['categories', 'products']);
   return json({ ok: true });
 };

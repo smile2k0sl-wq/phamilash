@@ -176,6 +176,19 @@ export async function ensureD1Initialized(d1: D1Database): Promise<void> {
 }
 
 async function runBootstrap(d1: D1Database): Promise<void> {
+  // Fast-path: on an already-initialized production D1 database, verify in 1 single row read
+  // and skip all 16 CREATE TABLE / CREATE INDEX DDL statements on every Worker cold start.
+  try {
+    const probe = await d1
+      .prepare('SELECT 1 AS ok FROM categories LIMIT 1')
+      .first<{ ok: number }>();
+    if (probe && probe.ok === 1) {
+      return;
+    }
+  } catch {
+    // Table does not exist yet — fall through to schema creation & initial seed
+  }
+
   await d1.batch(SCHEMA_STATEMENTS.map((sql) => d1.prepare(sql)));
 
   const existing = await d1

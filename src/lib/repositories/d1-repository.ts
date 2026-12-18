@@ -3,6 +3,10 @@ import { and, eq, desc, asc, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { ensureD1Initialized } from '../../db/bootstrap';
 import {
+  cachedCatalogRead,
+  invalidateCatalogCache,
+} from '../cache/catalog-cache';
+import {
   backInStockSubscriptions,
   categories,
   coupons,
@@ -111,9 +115,11 @@ function chunkArray<T>(items: T[], size = D1_PARAM_CHUNK_SIZE): T[][] {
 
 export class D1Repository implements CommerceRepository {
   private readonly d1: D1Database;
+  private readonly kv?: KVNamespace;
 
-  constructor(d1: D1Database) {
+  constructor(d1: D1Database, kv?: KVNamespace) {
     this.d1 = d1;
+    this.kv = kv;
   }
 
   private async getDb() {
@@ -210,50 +216,39 @@ export class D1Repository implements CommerceRepository {
   }
 
   async getCategories(): Promise<Category[]> {
-    const db = await this.getDb();
-    const rows = await db
-      .select()
-      .from(categories)
-      .orderBy(asc(categories.sortOrder));
-    return rows.map((c) => ({
-      id: c.id,
-      slug: c.slug,
-      name: c.name,
-      description: c.description,
-      parentId: c.parentId,
-      imageUrl: c.imageUrl,
-      sortOrder: c.sortOrder,
-    }));
+    return cachedCatalogRead('categories', this.kv, async () => {
+      const db = await this.getDb();
+      const rows = await db
+        .select()
+        .from(categories)
+        .orderBy(asc(categories.sortOrder));
+      return rows.map((c) => ({
+        id: c.id,
+        slug: c.slug,
+        name: c.name,
+        description: c.description,
+        parentId: c.parentId,
+        imageUrl: c.imageUrl,
+        sortOrder: c.sortOrder,
+      }));
+    });
   }
 
   async getCategoryBySlug(slug: string): Promise<Category | null> {
-    const db = await this.getDb();
-    const rows = await db
-      .select()
-      .from(categories)
-      .where(eq(categories.slug, slug))
-      .limit(1);
-    const c = rows[0];
-    if (!c) return null;
-    return {
-      id: c.id,
-      slug: c.slug,
-      name: c.name,
-      description: c.description,
-      parentId: c.parentId,
-      imageUrl: c.imageUrl,
-      sortOrder: c.sortOrder,
-    };
+    const all = await this.getCategories();
+    return all.find((c) => c.slug === slug) ?? null;
   }
 
   async getProducts(): Promise<Product[]> {
-    const db = await this.getDb();
-    const rows = await db
-      .select()
-      .from(products)
-      .where(eq(products.status, 'active'))
-      .orderBy(asc(products.salesRank));
-    return this.hydrateProducts(rows);
+    return cachedCatalogRead('products', this.kv, async () => {
+      const db = await this.getDb();
+      const rows = await db
+        .select()
+        .from(products)
+        .where(eq(products.status, 'active'))
+        .orderBy(asc(products.salesRank));
+      return this.hydrateProducts(rows);
+    });
   }
 
   async getAllProductsAdmin(): Promise<Product[]> {
@@ -266,86 +261,37 @@ export class D1Repository implements CommerceRepository {
   }
 
   async getFeaturedProducts(limit = 8): Promise<Product[]> {
-    const db = await this.getDb();
-    const featuredRows = await db
-      .select()
-      .from(products)
-      .where(and(eq(products.status, 'active'), eq(products.isFeatured, true)))
-      .orderBy(asc(products.salesRank))
-      .limit(limit);
-    if (featuredRows.length >= limit) {
-      return this.hydrateProducts(featuredRows);
+    const allActive = await this.getProducts();
+    const featured = allActive.filter((p) => p.isFeatured);
+    if (featured.length >= limit) {
+      return featured.slice(0, limit);
     }
-    const fallbackRows = await db
-      .select()
-      .from(products)
-      .where(eq(products.status, 'active'))
-      .orderBy(asc(products.salesRank))
-      .limit(limit);
-    return this.hydrateProducts(fallbackRows);
+    return allActive.slice(0, limit);
   }
 
   async getProductsByCategorySlugs(
     slugs: string[],
     limitPerCategory = 8,
   ): Promise<Record<string, Product[]>> {
-    const db = await this.getDb();
-    const catRows = await db.select().from(categories);
-    const catBySlug = new Map(catRows.map((c) => [c.slug, c]));
-
-    const rowGroups = await Promise.all(
-      slugs.map(async (slug) => {
-        const cat = catBySlug.get(slug);
-        if (!cat) return [slug, [] as ProductRow[]] as const;
-        const rows = await db
-          .select()
-          .from(products)
-          .where(and(eq(products.status, 'active'), eq(products.categoryId, cat.id)))
-          .orderBy(asc(products.salesRank))
-          .limit(limitPerCategory);
-        return [slug, rows] as const;
-      }),
-    );
-
-    const uniqueRowsMap = new Map<string, ProductRow>();
-    for (const [, rows] of rowGroups) {
-      for (const r of rows) uniqueRowsMap.set(r.id, r);
-    }
-
-    const hydrated = await this.hydrateProducts(Array.from(uniqueRowsMap.values()));
-    const byId = new Map(hydrated.map((p) => [p.id, p]));
-
+    const allActive = await this.getProducts();
     const result: Record<string, Product[]> = {};
-    for (const [slug, rows] of rowGroups) {
-      result[slug] = rows
-        .map((r) => byId.get(r.id))
-        .filter((p): p is Product => Boolean(p));
+    for (const slug of slugs) {
+      result[slug] = allActive
+        .filter((p) => p.categorySlug === slug || p.collectionSlugs.includes(slug))
+        .slice(0, limitPerCategory);
     }
     return result;
   }
 
   async getProductBySlug(slug: string): Promise<Product | null> {
-    const db = await this.getDb();
-    const rows = await db
-      .select()
-      .from(products)
-      .where(eq(products.slug, slug))
-      .limit(1);
-    if (!rows[0] || rows[0].status !== 'active') return null;
-    const hydrated = await this.hydrateProducts(rows);
-    return hydrated[0] ?? null;
+    const allActive = await this.getProducts();
+    return allActive.find((p) => p.slug === slug) ?? null;
   }
 
   async getSiblingProducts(siblingGroupId: string): Promise<SiblingProductLink[]> {
-    const db = await this.getDb();
-    const rows = await db
-      .select()
-      .from(products)
-      .where(eq(products.siblingGroupId, siblingGroupId));
-    const hydrated = await this.hydrateProducts(
-      rows.filter((r) => r.status === 'active'),
-    );
-    return hydrated.map((p) => ({
+    const allActive = await this.getProducts();
+    const siblings = allActive.filter((p) => p.siblingGroupId === siblingGroupId);
+    return siblings.map((p) => ({
       id: p.id,
       slug: p.slug,
       title: p.title,
@@ -557,11 +503,13 @@ export class D1Repository implements CommerceRepository {
   ): Promise<void> {
     const db = await this.getDb();
     await db.update(reviews).set({ status }).where(eq(reviews.id, reviewId));
+    await invalidateCatalogCache(this.kv, ['products']);
   }
 
   async deleteReview(reviewId: string): Promise<void> {
     const db = await this.getDb();
     await db.delete(reviews).where(eq(reviews.id, reviewId));
+    await invalidateCatalogCache(this.kv, ['products']);
   }
 
   async getCouponByCode(code: string): Promise<Coupon | null> {
@@ -639,62 +587,64 @@ export class D1Repository implements CommerceRepository {
   }
 
   async getSiteSettings(): Promise<StoreSiteSettings> {
-    const db = await this.getDb();
-    const rows = await db.select().from(siteSettings);
-    const map = new Map(rows.map((r) => [r.key, r.valueJson]));
+    return cachedCatalogRead('settings', this.kv, async () => {
+      const db = await this.getDb();
+      const rows = await db.select().from(siteSettings);
+      const map = new Map(rows.map((r) => [r.key, r.valueJson]));
 
-    const featureFlags = resolveFeatureFlags(
-      safeJson<Partial<FeatureFlags>>(map.get('feature_flags'), DEFAULT_FEATURE_FLAGS),
-    );
-    const brand: BrandThemeSetting = {
-      ...DEFAULT_BRAND_THEME,
-      ...safeJson<Partial<BrandThemeSetting>>(map.get('brand_theme'), {}),
-    };
-    const shippingZones: Record<ShippingZoneId, ShippingZoneConfig> = {
-      ...SHIPPING_ZONES,
-      ...safeJson<Partial<Record<ShippingZoneId, ShippingZoneConfig>>>(
-        map.get('shipping_zones'),
+      const featureFlags = resolveFeatureFlags(
+        safeJson<Partial<FeatureFlags>>(map.get('feature_flags'), DEFAULT_FEATURE_FLAGS),
+      );
+      const brand: BrandThemeSetting = {
+        ...DEFAULT_BRAND_THEME,
+        ...safeJson<Partial<BrandThemeSetting>>(map.get('brand_theme'), {}),
+      };
+      const shippingZones: Record<ShippingZoneId, ShippingZoneConfig> = {
+        ...SHIPPING_ZONES,
+        ...safeJson<Partial<Record<ShippingZoneId, ShippingZoneConfig>>>(
+          map.get('shipping_zones'),
+          {},
+        ),
+      };
+      const heroSlides = safeJson<HeroSlideSetting[]>(
+        map.get('hero_slides'),
+        DEFAULT_HERO_SLIDES,
+      );
+
+      const socialLinks: SocialLinksSetting = {
+        ...DEFAULT_SOCIAL_LINKS,
+        ...safeJson<Partial<SocialLinksSetting>>(map.get('social_links'), {}),
+      };
+
+      const rawHome = safeJson<Partial<HomeSectionImagesSetting>>(
+        map.get('home_sections'),
         {},
-      ),
-    };
-    const heroSlides = safeJson<HeroSlideSetting[]>(
-      map.get('hero_slides'),
-      DEFAULT_HERO_SLIDES,
-    );
+      );
+      const homeSections: HomeSectionImagesSetting = {
+        wholesaleBannerUrl:
+          rawHome.wholesaleBannerUrl ?? DEFAULT_HOME_SECTIONS.wholesaleBannerUrl,
+        newArrivalBannerUrl:
+          rawHome.newArrivalBannerUrl ?? DEFAULT_HOME_SECTIONS.newArrivalBannerUrl,
+        ourStoryImageUrl:
+          rawHome.ourStoryImageUrl ?? DEFAULT_HOME_SECTIONS.ourStoryImageUrl,
+        popularCollections: {
+          ...DEFAULT_HOME_SECTIONS.popularCollections,
+          ...(rawHome.popularCollections ?? {}),
+        },
+        testimonialPortraits: Array.isArray(rawHome.testimonialPortraits)
+          ? [0, 1, 2, 3].map((i) => rawHome.testimonialPortraits?.[i] ?? '')
+          : [...DEFAULT_HOME_SECTIONS.testimonialPortraits],
+      };
 
-    const socialLinks: SocialLinksSetting = {
-      ...DEFAULT_SOCIAL_LINKS,
-      ...safeJson<Partial<SocialLinksSetting>>(map.get('social_links'), {}),
-    };
-
-    const rawHome = safeJson<Partial<HomeSectionImagesSetting>>(
-      map.get('home_sections'),
-      {},
-    );
-    const homeSections: HomeSectionImagesSetting = {
-      wholesaleBannerUrl:
-        rawHome.wholesaleBannerUrl ?? DEFAULT_HOME_SECTIONS.wholesaleBannerUrl,
-      newArrivalBannerUrl:
-        rawHome.newArrivalBannerUrl ?? DEFAULT_HOME_SECTIONS.newArrivalBannerUrl,
-      ourStoryImageUrl:
-        rawHome.ourStoryImageUrl ?? DEFAULT_HOME_SECTIONS.ourStoryImageUrl,
-      popularCollections: {
-        ...DEFAULT_HOME_SECTIONS.popularCollections,
-        ...(rawHome.popularCollections ?? {}),
-      },
-      testimonialPortraits: Array.isArray(rawHome.testimonialPortraits)
-        ? [0, 1, 2, 3].map((i) => rawHome.testimonialPortraits?.[i] ?? '')
-        : [...DEFAULT_HOME_SECTIONS.testimonialPortraits],
-    };
-
-    return {
-      featureFlags,
-      brand,
-      shippingZones,
-      heroSlides,
-      socialLinks,
-      homeSections,
-    };
+      return {
+        featureFlags,
+        brand,
+        shippingZones,
+        heroSlides,
+        socialLinks,
+        homeSections,
+      };
+    });
   }
 
   async getFeatureFlags(): Promise<FeatureFlags> {
@@ -759,6 +709,7 @@ export class D1Repository implements CommerceRepository {
         });
     }
 
+    await invalidateCatalogCache(this.kv, ['settings']);
     return next;
   }
 
@@ -891,6 +842,7 @@ export class D1Repository implements CommerceRepository {
       .from(products)
       .where(eq(products.id, id))
       .limit(1);
+    await invalidateCatalogCache(this.kv, ['products']);
     const hydrated = await this.hydrateProducts(updated);
     return hydrated[0];
   }
@@ -902,6 +854,7 @@ export class D1Repository implements CommerceRepository {
       .where(eq(productVariants.productId, productId));
     await db.delete(reviews).where(eq(reviews.productId, productId));
     await db.delete(products).where(eq(products.id, productId));
+    await invalidateCatalogCache(this.kv, ['products']);
   }
 
   async upsertVariant(input: VariantUpsertInput): Promise<ProductVariant> {
@@ -961,12 +914,14 @@ export class D1Repository implements CommerceRepository {
       .from(productVariants)
       .where(eq(productVariants.id, id))
       .limit(1);
+    await invalidateCatalogCache(this.kv, ['products']);
     return mapVariant(saved[0]);
   }
 
   async deleteVariant(variantId: string): Promise<void> {
     const db = await this.getDb();
     await db.delete(productVariants).where(eq(productVariants.id, variantId));
+    await invalidateCatalogCache(this.kv, ['products']);
   }
 
   private async hydrateOrders(
@@ -1153,6 +1108,10 @@ export class D1Repository implements CommerceRepository {
       }
     }
 
+    if (initialStatus === 'paid') {
+      await invalidateCatalogCache(this.kv, ['products']);
+    }
+
     const created = await db
       .select()
       .from(orders)
@@ -1213,6 +1172,7 @@ export class D1Repository implements CommerceRepository {
       for (const item of order.items) {
         await this.decrementStockForItem(item.variantId, item.quantity);
       }
+      await invalidateCatalogCache(this.kv, ['products']);
     }
 
     return { transitioned: changed, order };

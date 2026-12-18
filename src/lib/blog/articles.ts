@@ -1,4 +1,5 @@
 import { getWorkerEnv } from '../env';
+import { cachedCatalogRead, invalidateCatalogCache } from '../cache/catalog-cache';
 import { SEED_BLOG_ARTICLES } from '../../db/seed';
 
 export interface BlogFaqItem {
@@ -201,12 +202,20 @@ function rowToRecord(row: D1Row): BlogArticleRecord {
   };
 }
 
-async function readD1Articles(): Promise<BlogArticleRecord[]> {
+async function readD1Articles(bypassCache = false): Promise<BlogArticleRecord[]> {
   try {
     const env = await getWorkerEnv();
     if (!env.DB) return [];
-    const result = await env.DB.prepare('SELECT * FROM blog_articles').all<D1Row>();
-    return (result.results ?? []).map(rowToRecord).filter((a) => a.slug);
+    const db = env.DB;
+    return await cachedCatalogRead(
+      'blogs',
+      env.SESSION,
+      async () => {
+        const result = await db.prepare('SELECT * FROM blog_articles').all<D1Row>();
+        return (result.results ?? []).map(rowToRecord).filter((a) => a.slug);
+      },
+      { bypassCache },
+    );
   } catch {
     // Table not migrated yet or no D1 binding (local mock) -> seeds only.
     return [];
@@ -222,7 +231,9 @@ export async function listBlogArticles(
 ): Promise<BlogArticleRecord[]> {
   const merged = new Map<string, BlogArticleRecord>();
   for (const seed of buildSeedArticles()) merged.set(seed.slug, seed);
-  for (const row of await readD1Articles()) merged.set(row.slug, row);
+  for (const row of await readD1Articles(Boolean(options.includeDrafts))) {
+    merged.set(row.slug, row);
+  }
   const all = [...merged.values()];
   const visible = options.includeDrafts ? all : all.filter((a) => a.status === 'published');
   return sortNewestFirst(visible);
@@ -326,6 +337,7 @@ export async function upsertBlogArticle(
     )
     .run();
 
+  await invalidateCatalogCache(env.SESSION, ['blogs']);
   return record;
 }
 
@@ -334,6 +346,7 @@ export async function deleteBlogArticle(id: string): Promise<void> {
   if (!env.DB) return;
   try {
     await env.DB.prepare('DELETE FROM blog_articles WHERE id = ?').bind(id).run();
+    await invalidateCatalogCache(env.SESSION, ['blogs']);
   } catch {
     // Table missing: nothing to delete.
   }

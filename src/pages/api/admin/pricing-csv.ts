@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { invalidateCatalogCache } from '../../../lib/cache/catalog-cache';
 import { getWorkerEnv } from '../../../lib/env';
 import { resolveCommerceRepository } from '../../../lib/repositories';
 
@@ -283,6 +284,10 @@ export const POST: APIRoute = async ({ request }) => {
         });
         updated++;
       }
+    }
+
+    if (updated > 0) {
+      await invalidateCatalogCache(env.SESSION, ['products']);
     }
 
     return json({ ok: true, updated, skipped, errors: errors.slice(0, 100) });

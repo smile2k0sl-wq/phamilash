@@ -47,6 +47,11 @@ import AdminOverviewAnalytics from './AdminOverviewAnalytics';
 import AdminProductMediaManager from './AdminProductMediaManager';
 import AdminSystemTab from './AdminSystemTab';
 import AdminVariantMatrixManager from './AdminVariantMatrixManager';
+import {
+  ADMIN_IMAGE_SPECS,
+  inspectImageFileAgainstSpec,
+  type ImageSlotKey,
+} from '../../lib/admin/image-specs';
 import type { FeatureFlags } from '../../lib/feature-flags';
 import type {
   AdminDashboardStats,
@@ -599,6 +604,7 @@ export default function AdminDashboard() {
     const file = e.target.files?.[0];
     if (!file || !settingsDraft) return;
     try {
+      const check = await inspectImageFileAgainstSpec(file, 'heroBanner');
       const form = new FormData();
       form.append('file', file);
       form.append('folder', 'banners');
@@ -611,7 +617,11 @@ export default function AdminDashboard() {
           slides[heroIdx] = { ...slides[heroIdx], imageUrl: uploadedUrl };
           return { ...prev, heroSlides: slides };
         });
-        showToast('Đã tải ảnh banner lên R2! Nhấn "Lưu toàn bộ cài đặt vào D1".');
+        showToast(
+          check?.warningVi
+            ? `Đã tải ảnh banner lên R2. ${check.warningVi}`
+            : `Đã tải ảnh banner (${check ? `${check.width}×${check.height}px` : 'chuẩn'}) lên R2! Nhấn "Lưu toàn bộ cài đặt vào D1".`,
+        );
       } else {
         showToast(json.error ?? `Tải ảnh thất bại (HTTP ${res.status}).`, 'error');
       }
@@ -626,11 +636,13 @@ export default function AdminDashboard() {
     e: ChangeEvent<HTMLInputElement>,
     slotKey: string,
     applyUrl: (prev: HomeSectionImagesSetting, url: string) => HomeSectionImagesSetting,
+    specKey: ImageSlotKey = 'homeBanner',
   ) => {
     const file = e.target.files?.[0];
     if (!file || !settingsDraft) return;
     setUploadingSlotKey(slotKey);
     try {
+      const check = await inspectImageFileAgainstSpec(file, specKey);
       const form = new FormData();
       form.append('file', file);
       form.append('folder', 'home');
@@ -642,7 +654,11 @@ export default function AdminDashboard() {
           ...prev,
           homeSections: applyUrl(prev.homeSections ?? DEFAULT_HOME_SECTIONS, uploadedUrl),
         }));
-        showToast('Đã tải ảnh Trang chủ lên R2! Nhấn "Lưu toàn bộ cài đặt vào D1".');
+        showToast(
+          check?.warningVi
+            ? `Đã tải ảnh lên R2. ${check.warningVi}`
+            : `Đã tải ảnh Trang chủ (${check ? `${check.width}×${check.height}px` : 'chuẩn'}) lên R2! Nhấn "Lưu toàn bộ cài đặt vào D1".`,
+        );
       } else {
         showToast(json.error ?? `Tải ảnh thất bại (HTTP ${res.status}).`, 'error');
       }
@@ -1443,7 +1459,7 @@ export default function AdminDashboard() {
         {/* Menu bên trái (Mobile quick-scroll strip + Desktop collapsible icon rail) */}
         <aside
           className={`relative z-30 min-w-0 lg:sticky lg:top-[72px] lg:shrink-0 lg:transition-[width] lg:duration-200 ${
-            navCollapsed ? 'lg:w-[68px]' : 'lg:w-[228px]'
+            navCollapsed ? 'lg:w-[76px]' : 'lg:w-[228px]'
           }`}
         >
           <nav className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
@@ -1514,10 +1530,18 @@ export default function AdminDashboard() {
                   )}
                   {navCollapsed && badge !== null && (
                     <span
-                      className={`pointer-events-none absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${
-                        active ? 'bg-white' : 'bg-[var(--color-brand-rose)]'
+                      className={`pointer-events-none absolute -top-1 -right-1.5 inline-flex h-[17px] min-w-[18px] items-center justify-center rounded-full px-1 text-[9px] leading-none font-bold tabular-nums shadow-xs ring-2 ${
+                        active
+                          ? 'bg-[#22201f] text-white ring-white'
+                          : 'bg-[var(--color-brand-rose)] text-white ring-white'
                       }`}
-                    />
+                    >
+                      {typeof badge === 'number'
+                        ? badge > 999
+                          ? '999+'
+                          : badge
+                        : String(badge).replace(/\s*mới$/i, '')}
+                    </span>
                   )}
                   {navCollapsed && (
                     <span className="pointer-events-none invisible absolute left-full z-50 ml-3 flex items-center rounded-lg bg-[#1e1c1b] px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-xl ring-1 ring-white/10 whitespace-nowrap transition-opacity duration-150 group-hover:visible group-hover:opacity-100">
@@ -1640,19 +1664,19 @@ export default function AdminDashboard() {
                       : 'block'
                   } min-w-0 rounded-2xl border border-[#e5e5e7] bg-white p-3.5 shadow-xs lg:sticky lg:top-[72px] lg:w-[295px] lg:shrink-0 xl:w-[320px]`}
                 >
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <input
                     type="search"
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
                     placeholder="Tìm tên SP, đường dẫn hoặc mã SKU..."
-                    className="h-10 flex-1 rounded-lg border border-[var(--color-border-strong)] px-3 text-xs focus:border-[#282828] focus:outline-none"
+                    className="h-10 min-w-0 w-full flex-1 rounded-lg border border-[var(--color-border-strong)] px-3 text-xs focus:border-[#282828] focus:outline-none"
                   />
                   <button
                     type="button"
                     data-testid="admin-new-product-btn"
                     onClick={openCreateProduct}
-                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg bg-[var(--color-btn-primary-bg)] px-3.5 text-xs font-semibold tracking-[0.06em] text-white uppercase whitespace-nowrap hover:opacity-90"
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg bg-[var(--color-btn-primary-bg)] px-3 text-xs font-semibold tracking-[0.05em] text-white uppercase whitespace-nowrap hover:opacity-90"
                   >
                     <Plus className="h-3.5 w-3.5" /> Thêm mới
                   </button>
@@ -2723,6 +2747,13 @@ export default function AdminDashboard() {
                     <Plus className="h-3.5 w-3.5" /> Thêm Slide mới
                   </button>
                 </div>
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[#e6d5dc] bg-[#fdf7f9] px-3 py-2 text-[11px] text-[#5c3040]">
+                  <span className="font-semibold">
+                    Kích thước chuẩn: {ADMIN_IMAGE_SPECS.heroBanner.recommendedSize}
+                  </span>
+                  <span>· Tỷ lệ {ADMIN_IMAGE_SPECS.heroBanner.aspectRatioLabel}</span>
+                  <span>· {ADMIN_IMAGE_SPECS.heroBanner.formatLabel} ({ADMIN_IMAGE_SPECS.heroBanner.maxSizeLabel})</span>
+                </div>
                 <div className="mt-4 space-y-4">
                   {settingsDraft.heroSlides.map((slide, idx) => (
                     <div
@@ -2922,6 +2953,9 @@ export default function AdminDashboard() {
                   <h3 className="text-[11px] font-semibold tracking-[0.08em] text-[var(--color-brand-rose)] uppercase">
                     Banner chính các mục (Section 5, 7 &amp; 10)
                   </h3>
+                  <p className="mt-1 text-[11px] text-[#666]">
+                    Kích thước chuẩn: <strong>{ADMIN_IMAGE_SPECS.homeBanner.recommendedSize}</strong> · Tỷ lệ {ADMIN_IMAGE_SPECS.homeBanner.aspectRatioLabel} · {ADMIN_IMAGE_SPECS.homeBanner.formatLabel} ({ADMIN_IMAGE_SPECS.homeBanner.maxSizeLabel})
+                  </p>
                   <div className="mt-3 grid gap-4 sm:grid-cols-3">
                     {(
                       [
@@ -2983,7 +3017,7 @@ export default function AdminDashboard() {
                               type="file"
                               accept="image/*"
                               disabled={uploadingSlotKey !== null}
-                              onChange={(e) => handleHomeImageUpload(e, slot.key, slot.apply)}
+                              onChange={(e) => handleHomeImageUpload(e, slot.key, slot.apply, 'homeBanner')}
                               className="hidden"
                             />
                           </label>
@@ -3015,6 +3049,9 @@ export default function AdminDashboard() {
                   <h3 className="text-[11px] font-semibold tracking-[0.08em] text-[var(--color-brand-rose)] uppercase">
                     4 Thẻ Danh mục Nổi bật (Popular Collections — Section 9)
                   </h3>
+                  <p className="mt-1 text-[11px] text-[#666]">
+                    Kích thước chuẩn: <strong>{ADMIN_IMAGE_SPECS.popularCollection.recommendedSize}</strong> · Tỷ lệ {ADMIN_IMAGE_SPECS.popularCollection.aspectRatioLabel} · {ADMIN_IMAGE_SPECS.popularCollection.formatLabel} ({ADMIN_IMAGE_SPECS.popularCollection.maxSizeLabel})
+                  </p>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {(
                       [
@@ -3064,7 +3101,7 @@ export default function AdminDashboard() {
                                 type="file"
                                 accept="image/*"
                                 disabled={uploadingSlotKey !== null}
-                                onChange={(e) => handleHomeImageUpload(e, slotKey, applyCol)}
+                                onChange={(e) => handleHomeImageUpload(e, slotKey, applyCol, 'popularCollection')}
                                 className="hidden"
                               />
                             </label>
@@ -3097,6 +3134,9 @@ export default function AdminDashboard() {
                   <h3 className="text-[11px] font-semibold tracking-[0.08em] text-[var(--color-brand-rose)] uppercase">
                     4 Ảnh chân dung Nghệ nhân đánh giá (Testimonials — Section 6)
                   </h3>
+                  <p className="mt-1 text-[11px] text-[#666]">
+                    Kích thước chuẩn: <strong>{ADMIN_IMAGE_SPECS.testimonialPortrait.recommendedSize}</strong> · Tỷ lệ {ADMIN_IMAGE_SPECS.testimonialPortrait.aspectRatioLabel} · {ADMIN_IMAGE_SPECS.testimonialPortrait.formatLabel} ({ADMIN_IMAGE_SPECS.testimonialPortrait.maxSizeLabel})
+                  </p>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {[
                       'Hannah Miller · Austin, TX',
@@ -3145,7 +3185,7 @@ export default function AdminDashboard() {
                                 type="file"
                                 accept="image/*"
                                 disabled={uploadingSlotKey !== null}
-                                onChange={(e) => handleHomeImageUpload(e, slotKey, applyPortrait)}
+                                onChange={(e) => handleHomeImageUpload(e, slotKey, applyPortrait, 'testimonialPortrait')}
                                 className="hidden"
                               />
                             </label>

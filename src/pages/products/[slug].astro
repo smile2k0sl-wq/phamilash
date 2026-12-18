@@ -74,18 +74,21 @@ const jsonLd = [
   <div class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]">
     <nav
       aria-label="Breadcrumb"
-      class="flex w-full flex-wrap items-center gap-2 px-4 py-3 text-[11px] font-light tracking-[0.1em] text-[var(--color-muted)] uppercase sm:px-6 lg:px-10 xl:px-12"
+      class="flex w-full flex-nowrap items-center gap-1.5 overflow-hidden px-4 py-3 text-[11px] font-light tracking-[0.08em] text-[var(--color-muted)] uppercase sm:gap-2 sm:px-6 sm:tracking-[0.1em] lg:px-10 xl:px-12"
     >
-      <a href="/" class="hover:text-[var(--color-ink)]">Home</a>
-      <span>/</span>
+      <a href="/" class="shrink-0 whitespace-nowrap hover:text-[var(--color-ink)]">Home</a>
+      <span class="shrink-0 opacity-60" aria-hidden="true">/</span>
       <a
         href={`/collections/${product.categorySlug}`}
-        class="hover:text-[var(--color-ink)]"
+        class="max-w-[38vw] shrink-0 truncate whitespace-nowrap hover:text-[var(--color-ink)] sm:max-w-none"
       >
         {category?.name ?? product.categorySlug}
       </a>
-      <span>/</span>
-      <span class="truncate font-medium text-[var(--color-ink)]">
+      <span class="shrink-0 opacity-60" aria-hidden="true">/</span>
+      <span
+        title={product.title}
+        class="min-w-0 flex-1 truncate font-medium text-[var(--color-ink)]"
+      >
         {product.title}
       </span>
     </nav>

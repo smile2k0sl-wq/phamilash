@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { invalidateCatalogCache } from '../../../lib/cache/catalog-cache';
 import { getWorkerEnv } from '../../../lib/env';
 import {
   syncSapoInventoryLevel,
@@ -143,6 +144,7 @@ export const POST: APIRoute = async ({ request }) => {
           sapoProductId,
           sapoVariantIds,
         });
+        await invalidateCatalogCache(env.SESSION, ['products']);
 
         return json({
           topic,
@@ -160,6 +162,7 @@ export const POST: APIRoute = async ({ request }) => {
         ) as SapoIncomingProduct;
 
         const result = await syncSapoProductUpsert(incoming);
+        await invalidateCatalogCache(env.SESSION, ['products']);
 
         return json({
           topic,
@@ -188,6 +191,7 @@ export const POST: APIRoute = async ({ request }) => {
           sapoSku,
           available,
         });
+        await invalidateCatalogCache(env.SESSION, ['products']);
 
         return json({
           topic,

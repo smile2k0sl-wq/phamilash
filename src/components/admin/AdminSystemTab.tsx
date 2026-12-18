@@ -660,7 +660,7 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
         )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          <div className="flex h-10 min-w-[260px] flex-1 items-center rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-alt)]/60 px-3.5 font-mono text-xs text-[#1c1c1c]">
+          <div className="flex h-10 min-w-0 w-full flex-1 items-center overflow-x-auto rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-alt)]/60 px-3.5 font-mono text-xs text-[#1c1c1c] sm:min-w-[240px]">
             <span className="truncate">{sapoWebhookUrl || sapoWebhookPath}</span>
           </div>
           <button
@@ -723,7 +723,7 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
             value={privacyEmail}
             onChange={(e) => setPrivacyEmail(e.target.value)}
             placeholder="Nhập email khách hàng yêu cầu (VD: artist@studio.com)..."
-            className="h-10 min-w-[240px] flex-1 rounded-lg border border-[var(--color-border-strong)] px-3.5 text-xs focus:border-[#1c1c1c] focus:outline-none"
+            className="h-10 min-w-0 w-full flex-1 rounded-lg border border-[var(--color-border-strong)] px-3.5 text-xs focus:border-[#1c1c1c] focus:outline-none sm:min-w-[220px]"
           />
           <button
             type="button"

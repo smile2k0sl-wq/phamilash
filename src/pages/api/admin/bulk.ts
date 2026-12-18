@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { invalidateCatalogCache } from '../../../lib/cache/catalog-cache';
 import { getWorkerEnv } from '../../../lib/env';
 import { resolveCommerceRepository } from '../../../lib/repositories';
 
@@ -32,7 +33,16 @@ function validCents(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async (ctx) => {
+  const res = await handleBulkPost(ctx);
+  if (res.ok) {
+    const env = await getWorkerEnv();
+    await invalidateCatalogCache(env.SESSION, ['products', 'categories', 'blogs']);
+  }
+  return res;
+};
+
+const handleBulkPost: APIRoute = async ({ request }) => {
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const action = String(body.action ?? '');

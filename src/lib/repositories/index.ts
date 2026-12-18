@@ -24,7 +24,7 @@ export async function resolveCommerceRepository(
   ).toLowerCase();
 
   if (mode === 'd1' && env.DB) {
-    return { repo: new D1Repository(env.DB), mode: 'd1' };
+    return { repo: new D1Repository(env.DB, env.SESSION), mode: 'd1' };
   }
   return { repo: mockRepositoryInstance, mode: 'mock' };
 }

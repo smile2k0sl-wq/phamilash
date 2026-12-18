@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, ExternalLink, RefreshCw, Search, Trash2, UploadCloud, X } from 'lucide-react';
+import { ADMIN_IMAGE_SPECS, inspectImageFileAgainstSpec, type ImageSlotKey } from '../../lib/admin/image-specs';
 
 interface Props {
   onToast: (msg: string) => void;
@@ -137,10 +138,15 @@ export default function AdminMediaLibraryTab({ onToast }: Props) {
       return;
     }
     const target = folder === 'all' ? 'products' : folder;
+    const specKey: ImageSlotKey =
+      target === 'banners' ? 'heroBanner' : target === 'blog' ? 'blogCover' : 'productGallery';
     setUploading(true);
     let ok = 0;
+    const warnings: string[] = [];
     try {
       for (const file of list) {
+        const check = await inspectImageFileAgainstSpec(file, specKey);
+        if (check?.warningVi) warnings.push(check.warningVi);
         const fd = new FormData();
         fd.append('file', file);
         fd.append('folder', target);
@@ -158,7 +164,11 @@ export default function AdminMediaLibraryTab({ onToast }: Props) {
       if (fileRef.current) fileRef.current.value = '';
     }
     if (ok > 0) {
-      onToast(`Đã tải lên ${ok}/${list.length} ảnh vào ${target}/.`);
+      onToast(
+        warnings.length > 0
+          ? `Đã tải lên ${ok}/${list.length} ảnh vào ${target}/. ${warnings[0]}`
+          : `Đã tải lên ${ok}/${list.length} ảnh đúng chuẩn vào ${target}/.`,
+      );
       await load(false);
     }
   };
@@ -301,6 +311,20 @@ export default function AdminMediaLibraryTab({ onToast }: Props) {
           <p className="text-xs text-slate-500">
             Tải vào thư mục: {folder === 'all' ? 'products' : folder}/ · JPG, PNG, WebP, AVIF · tối đa 5MB/ảnh
           </p>
+          <div className="mt-3 grid grid-cols-1 gap-1.5 rounded-lg border border-[#e6d5dc] bg-white/90 px-3 py-2 text-left text-[11px] text-[#5c3040] sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <strong>Hero Banner:</strong> {ADMIN_IMAGE_SPECS.heroBanner.recommendedSize}
+            </div>
+            <div>
+              <strong>Sản phẩm:</strong> {ADMIN_IMAGE_SPECS.productGallery.recommendedSize}
+            </div>
+            <div>
+              <strong>Bìa Blog:</strong> {ADMIN_IMAGE_SPECS.blogCover.recommendedSize}
+            </div>
+            <div>
+              <strong>Danh mục / Mục Home:</strong> {ADMIN_IMAGE_SPECS.homeBanner.recommendedSize}
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
