@@ -1180,10 +1180,9 @@ export default function AdminDashboard() {
   const activeTabMeta = adminTabs.find((t) => t.id === tab) ?? adminTabs[0];
   const hasOpenProductEditor = Boolean(editingProduct || isCreatingProduct || loadingProductId);
 
-  const activeProductIndex = useMemo(
-    () => (editingProduct ? filteredProducts.findIndex((p) => p.id === editingProduct.id) : -1),
-    [editingProduct, filteredProducts],
-  );
+  const activeProductIndex = editingProduct
+    ? filteredProducts.findIndex((p) => p.id === editingProduct.id)
+    : -1;
   const navigateAdjacentProduct = (delta: -1 | 1) => {
     if (activeProductIndex < 0) return;
     const next = filteredProducts[activeProductIndex + delta];
