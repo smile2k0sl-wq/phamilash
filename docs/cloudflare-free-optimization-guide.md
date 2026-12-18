@@ -79,33 +79,14 @@ Go to **Cloudflare Dashboard → `phamilash.com` → Security → WAF → Custom
 1. **Rule 1: `Block Vulnerability Scanners (WP/PHP/.env)`**
    - **Expression:**
      ```text
-     (
-       starts_with(http.request.uri.path, "/wp-") or
-       ends_with(http.request.uri.path, ".php") or
-       contains(http.request.uri.path, "/.env") or
-       http.request.uri.path eq "/xmlrpc.php" or
-       http.request.uri.path eq "/admin" or
-       starts_with(http.request.uri.path, "/admin/")
-     )
+     (starts_with(http.request.uri.path, "/wp-") or ends_with(http.request.uri.path, ".php") or http.request.uri.path contains "/.env" or http.request.uri.path eq "/xmlrpc.php" or http.request.uri.path eq "/admin" or starts_with(http.request.uri.path, "/admin/"))
      ```
    - **Action:** `Block`
 
 2. **Rule 2: `Block Aggressive SEO Scrapers (Keep Google/Bing/Social Bots)`**
    - **Expression:**
      ```text
-     (
-       not cf.client.bot and
-       (
-         contains(lower(http.user_agent), "ahrefsbot") or
-         contains(lower(http.user_agent), "semrushbot") or
-         contains(lower(http.user_agent), "mj12bot") or
-         contains(lower(http.user_agent), "dotbot") or
-         contains(lower(http.user_agent), "blexbot") or
-         contains(lower(http.user_agent), "bytespider") or
-         contains(lower(http.user_agent), "petalbot") or
-         contains(lower(http.user_agent), "dataforseobot")
-       )
-     )
+     (not cf.client.bot and (lower(http.user_agent) contains "ahrefsbot" or lower(http.user_agent) contains "semrushbot" or lower(http.user_agent) contains "mj12bot" or lower(http.user_agent) contains "dotbot" or lower(http.user_agent) contains "blexbot" or lower(http.user_agent) contains "bytespider" or lower(http.user_agent) contains "petalbot" or lower(http.user_agent) contains "dataforseobot"))
      ```
    - **Action:** `Block`
    - *Note:* `not cf.client.bot` guarantees verified Googlebot, Bingbot, Facebook, TikTok, and Pinterest crawlers are NEVER blocked.
