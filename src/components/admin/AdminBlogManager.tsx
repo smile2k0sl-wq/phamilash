@@ -274,6 +274,42 @@ export default function AdminBlogManager({ products, onToast }: Props) {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit');
   const [mobileShowEditor, setMobileShowEditor] = useState(false);
   const [focusEditor, setFocusEditor] = useState(false);
+  const [selectedArticleIds, setSelectedArticleIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const handleBulkArticles = async (action: 'published' | 'draft' | 'delete') => {
+    if (!selectedArticleIds.length) return;
+    if (action === 'delete' && !window.confirm(`Xóa vĩnh viễn ${selectedArticleIds.length} bài viết đã chọn?`)) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/admin/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          action === 'delete'
+            ? { action: 'articles_delete', ids: selectedArticleIds }
+            : { action: 'articles_status', ids: selectedArticleIds, status: action },
+        ),
+      });
+      if (res.ok) {
+        onToast(
+          action === 'delete'
+            ? `Đã xóa ${selectedArticleIds.length} bài viết.`
+            : action === 'published'
+              ? `Đã xuất bản ${selectedArticleIds.length} bài viết.`
+              : `Đã chuyển ${selectedArticleIds.length} bài về Bản nháp.`,
+        );
+        setSelectedArticleIds([]);
+        await load();
+      } else {
+        onToast('Thao tác hàng loạt bài viết thất bại.');
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
   const [productSearch, setProductSearch] = useState('');
 
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -702,6 +738,57 @@ export default function AdminBlogManager({ products, onToast }: Props) {
               </option>
             ))}
           </select>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={
+                  filtered.length > 0 &&
+                  filtered.every((a) => selectedArticleIds.includes(a.id ?? a.slug))
+                }
+                onChange={(e) =>
+                  setSelectedArticleIds(
+                    e.target.checked ? filtered.map((a) => a.id ?? a.slug) : [],
+                  )
+                }
+                className="accent-[#8f3855]"
+              />
+              <span>
+                {selectedArticleIds.length > 0
+                  ? `Đã chọn ${selectedArticleIds.length} bài`
+                  : `Chọn tất cả (${filtered.length})`}
+              </span>
+            </label>
+            {selectedArticleIds.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => void handleBulkArticles('published')}
+                  className="rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
+                >
+                  Xuất bản
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => void handleBulkArticles('draft')}
+                  className="rounded-md bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
+                >
+                  Nháp
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkBusy}
+                  onClick={() => void handleBulkArticles('delete')}
+                  className="rounded-md bg-red-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
+                >
+                  Xóa
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -710,14 +797,30 @@ export default function AdminBlogManager({ products, onToast }: Props) {
               {loading ? 'Đang tải...' : 'Không có bài viết phù hợp.'}
             </p>
           ) : (
-            filtered.map((a) => (
+            filtered.map((a) => {
+              const keyId = a.id ?? a.slug;
+              const isChecked = selectedArticleIds.includes(keyId);
+              return (
               <div
-                key={a.id ?? a.slug}
-                className={`flex gap-3 rounded-xl border bg-white p-3 ${
-                  form.slug === a.slug ? 'border-[#8f3855] ring-1 ring-[#8f3855]/30' : 'border-slate-200'
+                key={keyId}
+                className={`flex gap-2.5 rounded-xl border bg-white p-3 ${
+                  isChecked || form.slug === a.slug
+                    ? 'border-[#8f3855] ring-1 ring-[#8f3855]/30'
+                    : 'border-slate-200'
                 }`}
               >
-                <button type="button" onClick={() => openArticle(a)} className="h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  aria-label={`Chọn bài ${a.title}`}
+                  onChange={() =>
+                    setSelectedArticleIds((prev) =>
+                      prev.includes(keyId) ? prev.filter((x) => x !== keyId) : [...prev, keyId],
+                    )
+                  }
+                  className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[#8f3855]"
+                />
+                <button type="button" onClick={() => openArticle(a)} className="h-16 w-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
                   {a.coverImageUrl ? <img src={a.coverImageUrl} alt="" className="h-full w-full object-cover" /> : null}
                 </button>
                 <div className="min-w-0 flex-1">
@@ -755,7 +858,8 @@ export default function AdminBlogManager({ products, onToast }: Props) {
                   </div>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

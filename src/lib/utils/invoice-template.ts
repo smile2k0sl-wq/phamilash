@@ -922,3 +922,110 @@ export async function openLuxuryPhamiLashInvoice(
     URL.revokeObjectURL(blobUrl);
   }, 60_000);
 }
+
+/**
+ * Opens a single print-ready window containing multiple Luxury Phami Lash Invoices
+ * separated cleanly by CSS page breaks so staff can print 20–50 orders in one batch.
+ */
+export async function openBatchLuxuryInvoices(
+  orders: AdminOrder[],
+  onPopupBlocked?: () => void,
+): Promise<void> {
+  if (typeof window === 'undefined' || orders.length === 0) return;
+  if (orders.length === 1) {
+    await openLuxuryPhamiLashInvoice(orders[0], onPopupBlocked);
+    return;
+  }
+
+  const origin = window.location.origin;
+  const renderedDocs = await Promise.all(
+    orders.map(async (order) => {
+      let qrSvg = '';
+      try {
+        const trackUrl = buildTrackOrderUrl(origin, order.orderNumber, order.customerEmail);
+        qrSvg = await generateQrSvgMarkup(trackUrl);
+      } catch {
+        qrSvg = '';
+      }
+      return buildLuxuryPhamiLashInvoiceHtml(order, origin, qrSvg);
+    }),
+  );
+
+  // Extract head/styles from the first invoice and stitch every <article class="invoice-sheet"> together
+  const firstDoc = renderedDocs[0];
+  const headMatch = firstDoc.match(/<head>([\s\S]*?)<\/head>/i);
+  const headHtml = headMatch ? headMatch[1] : '';
+  const sheetsHtml = renderedDocs
+    .map((doc, idx) => {
+      const artMatch = doc.match(/<article class="invoice-sheet">[\s\S]*?<\/article>/i);
+      const sheet = artMatch ? artMatch[0] : '';
+      return `<div class="batch-invoice-wrap${idx < renderedDocs.length - 1 ? ' batch-break' : ''}">${sheet}</div>`;
+    })
+    .join('\n');
+
+  const batchHtml = `<!doctype html>
+<html lang="en">
+<head>
+  ${headHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>Phami Lash Batch Invoices (${orders.length} orders)</title>`)}
+  <style>
+    .batch-toolbar {
+      max-width: 820px;
+      margin: 0 auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: #22201F;
+      color: #FCF8F7;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+    }
+    .batch-toolbar button {
+      background: #8F3855;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .batch-invoice-wrap { margin-bottom: 28px; }
+    @media print {
+      .batch-toolbar { display: none !important; }
+      .batch-invoice-wrap { margin-bottom: 0; }
+      .batch-break { page-break-after: always; break-after: page; }
+    }
+  </style>
+</head>
+<body>
+  <div class="batch-toolbar">
+    <span><strong>Phami Lash Batch Print</strong> &middot; ${orders.length} Luxury Invoices ready</span>
+    <button type="button" onclick="window.print()">Print All (${orders.length})</button>
+  </div>
+  ${sheetsHtml}
+  <script>
+    window.addEventListener('load', function () {
+      window.setTimeout(function () {
+        window.focus();
+        window.print();
+      }, 360);
+    });
+  </script>
+</body>
+</html>`;
+
+  const blob = new Blob([batchHtml], { type: 'text/html;charset=utf-8' });
+  const blobUrl = URL.createObjectURL(blob);
+  const win = window.open(blobUrl, '_blank', 'width=960,height=1100');
+
+  if (!win) {
+    URL.revokeObjectURL(blobUrl);
+    onPopupBlocked?.();
+    return;
+  }
+
+  window.setTimeout(() => {
+    URL.revokeObjectURL(blobUrl);
+  }, 90_000);
+}

@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Copy, Download, Printer, RefreshCw, Save } from 'lucide-react';
+import { CheckCircle2, Copy, Download, Printer, RefreshCw, Save, X } from 'lucide-react';
 import type { AdminOrder } from '../../lib/repositories/types';
-import { openLuxuryPhamiLashInvoice } from '../../lib/utils/invoice-template';
+import {
+  openBatchLuxuryInvoices,
+  openLuxuryPhamiLashInvoice,
+} from '../../lib/utils/invoice-template';
 
 interface Props {
   orders: AdminOrder[];
@@ -82,10 +85,14 @@ function splitTracking(raw: string | null): { carrier: string; number: string } 
 
 function OrderCard({
   order,
+  selected,
+  onToggleSelect,
   onRefresh,
   onToast,
 }: {
   order: AdminOrder;
+  selected: boolean;
+  onToggleSelect: () => void;
   onRefresh: () => Promise<void>;
   onToast: (m: string) => void;
 }) {
@@ -142,9 +149,29 @@ function OrderCard({
 
   const ctl = 'h-10 w-full rounded-lg border border-slate-300 px-3.5 text-sm';
 
+  const canRestockSapo =
+    (status === 'cancelled' || order.paymentStatus === 'refunded') &&
+    (order.sapoOrderId === 'STOCK-SYNCED' || order.sapoOrderId === 'STOCK-PARTIAL');
+  const canRetryDeductSapo =
+    order.paymentStatus === 'paid' &&
+    order.paymentProvider !== 'mock' &&
+    status !== 'cancelled' &&
+    (!order.sapoOrderId || order.sapoOrderId === 'STOCK-PARTIAL');
+
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+    <div
+      className={`min-w-0 rounded-xl border bg-white p-4 transition sm:p-5 ${
+        selected ? 'border-[#8f3855] ring-2 ring-[#8f3855]/20' : 'border-slate-200'
+      }`}
+    >
       <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggleSelect}
+          aria-label={`Chọn đơn #${order.orderNumber}`}
+          className="h-4 w-4 shrink-0 cursor-pointer accent-[#8f3855]"
+        />
         <span className="text-base font-bold text-slate-900">#{order.orderNumber}</span>
         <span className="text-xs text-slate-500">{new Date(order.createdAt).toLocaleString('vi-VN')}</span>
         <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${PAY_STYLE[order.paymentStatus]}`}>
@@ -228,45 +255,83 @@ function OrderCard({
           >
             <Save className="h-4 w-4 shrink-0" /> Lưu trạng thái &amp; vận đơn
           </button>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() =>
-                openLuxuryPhamiLashInvoice(order, () =>
+                void openLuxuryPhamiLashInvoice(order, () =>
                   onToast('Trình duyệt đã chặn cửa sổ in. Hãy cho phép popup.'),
                 )
               }
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50"
+              className="inline-flex min-h-[40px] flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50"
             >
               <Printer className="h-4 w-4 shrink-0" /> In Invoice
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                const isRestock = order.sapoOrderId === 'STOCK-SYNCED' || status === 'cancelled';
-                const confirmMsg = isRestock
-                  ? `Cộng hoàn lại tồn kho các mã trong đơn #${order.orderNumber} lên Sapo (không tạo đơn)?`
-                  : `Trừ tồn kho các mã trong đơn #${order.orderNumber} trên Sapo (chỉ trừ kho, không tạo đơn)?`;
-                if (!window.confirm(confirmMsg)) return;
-                void call(
-                  '/api/admin/sapo-sync',
-                  'POST',
-                  {
-                    action: 'adjust_order_stock',
-                    orderId: order.id,
-                    direction: isRestock ? 'restock' : 'deduct',
-                  },
-                  isRestock ? 'Đã hoàn tồn kho lên Sapo.' : 'Đã trừ tồn kho trên Sapo.',
-                );
-              }}
-              className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#8f3855] px-3 text-xs font-semibold text-[#8f3855] whitespace-nowrap hover:bg-[#8f3855]/5 disabled:opacity-50"
-            >
-              <RefreshCw className="h-4 w-4 shrink-0" />{' '}
-              {order.sapoOrderId === 'STOCK-SYNCED' || status === 'cancelled'
-                ? 'Hoàn kho Sapo'
-                : 'Trừ kho Sapo'}
-            </button>
+
+            {canRestockSapo ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      `Cộng hoàn lại tồn kho các mã trong đơn #${order.orderNumber} lên Sapo?`,
+                    )
+                  ) {
+                    return;
+                  }
+                  void call(
+                    '/api/admin/sapo-sync',
+                    'POST',
+                    { action: 'adjust_order_stock', orderId: order.id, direction: 'restock' },
+                    'Đã hoàn tồn kho lên Sapo.',
+                  );
+                }}
+                className="inline-flex min-h-[40px] flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#8f3855] px-3 text-xs font-semibold text-[#8f3855] whitespace-nowrap hover:bg-[#8f3855]/5 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" /> Hoàn kho Sapo
+              </button>
+            ) : canRetryDeductSapo ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      `Thử trừ lại tồn kho đơn #${order.orderNumber} trên Sapo (chỉ trừ kho, không tạo đơn)?`,
+                    )
+                  ) {
+                    return;
+                  }
+                  void call(
+                    '/api/admin/sapo-sync',
+                    'POST',
+                    { action: 'adjust_order_stock', orderId: order.id, direction: 'deduct' },
+                    'Đã trừ tồn kho trên Sapo.',
+                  );
+                }}
+                className="inline-flex min-h-[40px] flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-500 bg-amber-50 px-3 text-xs font-semibold text-amber-800 whitespace-nowrap hover:bg-amber-100 disabled:opacity-50"
+              >
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" /> Thử trừ lại kho Sapo
+              </button>
+            ) : (
+              <span
+                className={`inline-flex min-h-[40px] flex-1 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium whitespace-nowrap ${
+                  order.sapoOrderId === 'STOCK-SYNCED'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : order.sapoOrderId === 'STOCK-RESTOCKED'
+                      ? 'bg-slate-100 text-slate-600'
+                      : 'bg-slate-50 text-slate-500'
+                }`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                {order.sapoOrderId === 'STOCK-SYNCED'
+                  ? 'Đã tự trừ kho Sapo'
+                  : order.sapoOrderId === 'STOCK-RESTOCKED'
+                    ? 'Đã hoàn kho Sapo'
+                    : 'Đơn test / chưa trừ kho'}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -277,6 +342,9 @@ function OrderCard({
 export default function AdminOrderManager({ orders, onRefresh, onToast }: Props) {
   const [tab, setTab] = useState<'all' | Status>('all');
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkStatus, setBulkStatus] = useState<Status>('processing');
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: orders.length };
@@ -295,10 +363,68 @@ export default function AdminOrderManager({ orders, onRefresh, onToast }: Props)
     });
   }, [orders, tab, search]);
 
-  const exportCsv = () => {
+  const selectedOrders = useMemo(
+    () => orders.filter((o) => selectedIds.includes(o.id)),
+    [orders, selectedIds],
+  );
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((o) => selectedIds.includes(o.id));
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      const fSet = new Set(filtered.map((o) => o.id));
+      setSelectedIds((prev) => prev.filter((id) => !fSet.has(id)));
+    } else {
+      const merged = new Set([...selectedIds, ...filtered.map((o) => o.id)]);
+      setSelectedIds(Array.from(merged));
+    }
+  };
+
+  const handleBulkStatus = async () => {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/admin/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'orders_status',
+          ids: selectedIds,
+          fulfillmentStatus: bulkStatus,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        updated?: number;
+        error?: string;
+      };
+      if (!res.ok || data.ok === false) {
+        onToast(data.error ?? 'Cập nhật trạng thái hàng loạt thất bại.');
+        return;
+      }
+      onToast(
+        `Đã chuyển ${data.updated ?? selectedIds.length} đơn hàng sang "${STATUS_LABEL[bulkStatus]}".`,
+      );
+      setSelectedIds([]);
+      await onRefresh();
+    } catch {
+      onToast('Lỗi mạng khi cập nhật đơn hàng hàng loạt.');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBatchPrint = async () => {
+    if (selectedOrders.length === 0) return;
+    await openBatchLuxuryInvoices(selectedOrders, () =>
+      onToast('Trình duyệt đã chặn cửa sổ in. Hãy cho phép popup cho phamilash.com.'),
+    );
+  };
+
+  const exportCsv = (listToExport: AdminOrder[]) => {
     const q = (s: string | number) => `"${String(s).replace(/"/g, '""')}"`;
     const header = ['Ma don', 'Ngay', 'Khach hang', 'Email', 'Dia chi', 'Thanh toan', 'Cong thanh toan', 'Trang thai', 'Van don', 'Tong USD', 'San pham'];
-    const rows = filtered.map((o) =>
+    const rows = listToExport.map((o) =>
       [
         o.orderNumber,
         o.createdAt,
@@ -322,7 +448,7 @@ export default function AdminOrderManager({ orders, onRefresh, onToast }: Props)
     a.download = `don-hang-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    onToast(`Đã xuất ${filtered.length} đơn hàng.`);
+    onToast(`Đã xuất ${listToExport.length} đơn hàng.`);
   };
 
   return (
@@ -342,7 +468,16 @@ export default function AdminOrderManager({ orders, onRefresh, onToast }: Props)
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50">
+          <input
+            type="checkbox"
+            checked={allFilteredSelected}
+            onChange={toggleSelectAllFiltered}
+            className="h-4 w-4 accent-[#8f3855]"
+          />
+          <span>Chọn tất cả ({filtered.length})</span>
+        </label>
         <input
           className="h-10 min-w-0 w-full flex-1 rounded-lg border border-slate-300 px-3.5 text-sm sm:min-w-[220px]"
           placeholder="Tìm mã đơn, tên khách, email, mã vận đơn..."
@@ -351,12 +486,68 @@ export default function AdminOrderManager({ orders, onRefresh, onToast }: Props)
         />
         <button
           type="button"
-          onClick={exportCsv}
-          className="inline-flex min-h-[38px] h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50"
+          onClick={() => exportCsv(filtered)}
+          className="inline-flex min-h-[38px] h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-xs sm:text-sm font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50"
         >
-          <Download className="h-4 w-4 shrink-0" /> Xuất CSV đơn hàng
+          <Download className="h-4 w-4 shrink-0" /> Xuất CSV ({filtered.length})
         </button>
       </div>
+
+      {/* Thanh thao tác hàng loạt khi tích chọn >= 1 đơn hàng */}
+      {selectedIds.length > 0 && (
+        <div className="sticky top-[68px] z-20 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#8f3855]/30 bg-[#faf1f4] px-4 py-3 shadow-sm">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#8f3855]">
+            <span>Đã chọn {selectedIds.length} đơn hàng</span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-white/70"
+            >
+              <X className="h-3 w-3" /> Bỏ chọn
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleBatchPrint()}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#22201f] px-3.5 text-xs font-semibold text-white whitespace-nowrap hover:opacity-90"
+            >
+              <Printer className="h-3.5 w-3.5" /> In hàng loạt ({selectedOrders.length} Invoice)
+            </button>
+
+            <div className="flex items-center gap-1.5">
+              <select
+                value={bulkStatus}
+                onChange={(e) => setBulkStatus(e.target.value as Status)}
+                className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 pr-7 text-xs font-medium text-slate-800"
+              >
+                {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void handleBulkStatus()}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-[#8f3855] px-3.5 text-xs font-semibold text-white whitespace-nowrap hover:opacity-90 disabled:opacity-50"
+              >
+                Đổi trạng thái
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => exportCsv(selectedOrders)}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" /> Xuất CSV đã chọn
+            </button>
+          </div>
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
@@ -365,7 +556,18 @@ export default function AdminOrderManager({ orders, onRefresh, onToast }: Props)
       ) : (
         <div className="space-y-3">
           {filtered.map((o) => (
-            <OrderCard key={`${o.id}-${o.fulfillmentStatus}-${o.trackingNumber ?? ''}`} order={o} onRefresh={onRefresh} onToast={onToast} />
+            <OrderCard
+              key={`${o.id}-${o.fulfillmentStatus}-${o.trackingNumber ?? ''}-${o.sapoOrderId ?? ''}`}
+              order={o}
+              selected={selectedIds.includes(o.id)}
+              onToggleSelect={() =>
+                setSelectedIds((prev) =>
+                  prev.includes(o.id) ? prev.filter((id) => id !== o.id) : [...prev, o.id],
+                )
+              }
+              onRefresh={onRefresh}
+              onToast={onToast}
+            />
           ))}
         </div>
       )}

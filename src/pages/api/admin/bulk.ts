@@ -586,6 +586,158 @@ export const POST: APIRoute = async ({ request }) => {
         return json({ ok: true, restored: items.length });
       }
 
+      case 'orders_status': {
+        const ids = idArray(body.ids);
+        const validStatuses = ['unfulfilled', 'processing', 'shipped', 'delivered', 'cancelled'] as const;
+        const nextStatus = String(body.fulfillmentStatus ?? '').trim();
+        if (!ids.length) return json({ ok: false, error: 'Chưa chọn đơn hàng nào.' }, 400);
+        if (!validStatuses.includes(nextStatus as (typeof validStatuses)[number])) {
+          return json({ ok: false, error: 'Trạng thái đơn hàng không hợp lệ.' }, 400);
+        }
+
+        if (env.DB) {
+          const stmts = ids.map((id) =>
+            env.DB!
+              .prepare('UPDATE orders SET fulfillment_status = ? WHERE id = ?')
+              .bind(nextStatus, id),
+          );
+          for (let i = 0; i < stmts.length; i += 80) {
+            await env.DB.batch(stmts.slice(i, i + 80));
+          }
+          return json({ ok: true, updated: ids.length });
+        }
+
+        let updated = 0;
+        for (const id of ids) {
+          const ok = await repo.updateOrderFulfillment(id, {
+            fulfillmentStatus: nextStatus as (typeof validStatuses)[number],
+          });
+          if (ok) updated++;
+        }
+        return json({ ok: true, updated });
+      }
+
+      case 'reviews_status': {
+        const ids = idArray(body.ids);
+        const nextStatus = body.status === 'approved' ? 'approved' : 'pending';
+        if (!ids.length) return json({ ok: false, error: 'Chưa chọn đánh giá nào.' }, 400);
+
+        if (env.DB) {
+          const stmts = ids.map((id) =>
+            env.DB!.prepare('UPDATE reviews SET status = ? WHERE id = ?').bind(nextStatus, id),
+          );
+          for (let i = 0; i < stmts.length; i += 80) {
+            await env.DB.batch(stmts.slice(i, i + 80));
+          }
+          return json({ ok: true, updated: ids.length });
+        }
+
+        for (const id of ids) {
+          await repo.updateReviewStatus(id, nextStatus);
+        }
+        return json({ ok: true, updated: ids.length });
+      }
+
+      case 'reviews_delete': {
+        const ids = idArray(body.ids);
+        if (!ids.length) return json({ ok: false, error: 'Chưa chọn đánh giá nào.' }, 400);
+
+        if (env.DB) {
+          const stmts = ids.map((id) =>
+            env.DB!.prepare('DELETE FROM reviews WHERE id = ?').bind(id),
+          );
+          for (let i = 0; i < stmts.length; i += 80) {
+            await env.DB.batch(stmts.slice(i, i + 80));
+          }
+          return json({ ok: true, deleted: ids.length });
+        }
+
+        for (const id of ids) {
+          await repo.deleteReview(id);
+        }
+        return json({ ok: true, deleted: ids.length });
+      }
+
+      case 'articles_status': {
+        const ids = idArray(body.ids);
+        const nextStatus = body.status === 'published' ? 'published' : 'draft';
+        if (!ids.length) return json({ ok: false, error: 'Chưa chọn bài viết nào.' }, 400);
+        if (!env.DB) return json({ ok: false, error: 'D1 database is unavailable.' }, 503);
+
+        const nowIso = new Date().toISOString();
+        const stmts = ids.map((id) =>
+          env.DB!
+            .prepare('UPDATE blog_articles SET status = ?, updated_at = ? WHERE id = ? OR slug = ?')
+            .bind(nextStatus, nowIso, id, id),
+        );
+        for (let i = 0; i < stmts.length; i += 80) {
+          await env.DB.batch(stmts.slice(i, i + 80));
+        }
+        return json({ ok: true, updated: ids.length });
+      }
+
+      case 'articles_delete': {
+        const ids = idArray(body.ids);
+        if (!ids.length) return json({ ok: false, error: 'Chưa chọn bài viết nào.' }, 400);
+        if (!env.DB) return json({ ok: false, error: 'D1 database is unavailable.' }, 503);
+
+        const stmts = ids.map((id) =>
+          env.DB!.prepare('DELETE FROM blog_articles WHERE id = ? OR slug = ?').bind(id, id),
+        );
+        for (let i = 0; i < stmts.length; i += 80) {
+          await env.DB.batch(stmts.slice(i, i + 80));
+        }
+        return json({ ok: true, deleted: ids.length });
+      }
+
+      case 'media_delete': {
+        const keys = idArray(body.keys ?? body.ids);
+        if (!keys.length) return json({ ok: false, error: 'Chưa chọn ảnh nào.' }, 400);
+        if (!env.MEDIA_BUCKET) {
+          return json({ ok: false, error: 'R2 MEDIA_BUCKET is unavailable.' }, 503);
+        }
+
+        const safeKeys = keys.filter(
+          (k) => !k.includes('..') && !k.startsWith('/') && k.length > 0 && k.length <= 240,
+        );
+        if (!safeKeys.length) return json({ ok: false, error: 'Không có khóa ảnh hợp lệ.' }, 400);
+
+        await env.MEDIA_BUCKET.delete(safeKeys);
+        return json({ ok: true, deleted: safeKeys.length });
+      }
+
+      case 'products_category': {
+        const ids = idArray(body.ids);
+        const categoryId = String(body.categoryId ?? '').trim();
+        if (!ids.length || !categoryId) {
+          return json({ ok: false, error: 'Cần chọn sản phẩm và danh mục đích.' }, 400);
+        }
+        if (!env.DB) return json({ ok: false, error: 'D1 database is unavailable.' }, 503);
+
+        const stmts = ids.map((id) =>
+          env.DB!.prepare('UPDATE products SET category_id = ? WHERE id = ?').bind(categoryId, id),
+        );
+        for (let i = 0; i < stmts.length; i += 80) {
+          await env.DB.batch(stmts.slice(i, i + 80));
+        }
+        return json({ ok: true, updated: ids.length });
+      }
+
+      case 'products_featured': {
+        const ids = idArray(body.ids);
+        const featured = body.isFeatured ? 1 : 0;
+        if (!ids.length) return json({ ok: false, error: 'Chưa chọn sản phẩm nào.' }, 400);
+        if (!env.DB) return json({ ok: false, error: 'D1 database is unavailable.' }, 503);
+
+        const stmts = ids.map((id) =>
+          env.DB!.prepare('UPDATE products SET is_featured = ? WHERE id = ?').bind(featured, id),
+        );
+        for (let i = 0; i < stmts.length; i += 80) {
+          await env.DB.batch(stmts.slice(i, i + 80));
+        }
+        return json({ ok: true, updated: ids.length });
+      }
+
       default:
         return json({ ok: false, error: 'Unknown bulk action.' }, 400);
     }

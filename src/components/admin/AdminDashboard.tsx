@@ -287,6 +287,8 @@ export default function AdminDashboard() {
     'all' | 'active' | 'draft' | 'out_of_stock' | 'featured'
   >('all');
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [bulkProductCatId, setBulkProductCatId] = useState<string>('');
+  const [selectedReviewIds, setSelectedReviewIds] = useState<string[]>([]);
   const [productPage, setProductPage] = useState(1);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -649,6 +651,98 @@ export default function AdminDashboard() {
     } finally {
       setUploadingSlotKey(null);
       e.target.value = '';
+    }
+  };
+
+  const handleBulkProductsCategory = async () => {
+    if (!selectedProductIds.length || !bulkProductCatId) return;
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/admin/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'products_category',
+          ids: selectedProductIds,
+          categoryId: bulkProductCatId,
+        }),
+      });
+      if (res.ok) {
+        productDetailCacheRef.current.clear();
+        showToast(`Đã chuyển danh mục cho ${selectedProductIds.length} sản phẩm.`);
+        setSelectedProductIds([]);
+        setBulkProductCatId('');
+        await loadOverview({ silent: true });
+      } else {
+        showToast('Không thể đổi danh mục hàng loạt.', 'error');
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkProductsFeatured = async (isFeatured: boolean) => {
+    if (!selectedProductIds.length) return;
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/admin/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'products_featured',
+          ids: selectedProductIds,
+          isFeatured,
+        }),
+      });
+      if (res.ok) {
+        productDetailCacheRef.current.clear();
+        showToast(
+          isFeatured
+            ? `Đã bật Nổi bật cho ${selectedProductIds.length} sản phẩm.`
+            : `Đã tắt Nổi bật cho ${selectedProductIds.length} sản phẩm.`,
+        );
+        setSelectedProductIds([]);
+        await loadOverview({ silent: true });
+      } else {
+        showToast('Không thể cập nhật Nổi bật hàng loạt.', 'error');
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkReviews = async (action: 'approved' | 'pending' | 'delete', idsOverride?: string[]) => {
+    const ids = idsOverride ?? selectedReviewIds;
+    if (!ids.length) return;
+    if (action === 'delete' && !window.confirm(`Xóa vĩnh viễn ${ids.length} đánh giá đã chọn?`)) {
+      return;
+    }
+    setBulkBusy(true);
+    try {
+      const res = await fetch('/api/admin/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          action === 'delete'
+            ? { action: 'reviews_delete', ids }
+            : { action: 'reviews_status', ids, status: action },
+        ),
+      });
+      if (res.ok) {
+        showToast(
+          action === 'delete'
+            ? `Đã xóa ${ids.length} đánh giá.`
+            : action === 'approved'
+              ? `Đã duyệt hiển thị ${ids.length} đánh giá.`
+              : `Đã tạm ẩn ${ids.length} đánh giá.`,
+        );
+        setSelectedReviewIds([]);
+        await loadOverview({ silent: true });
+      } else {
+        showToast('Thao tác hàng loạt đánh giá thất bại.', 'error');
+      }
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -1628,31 +1722,63 @@ export default function AdminDashboard() {
                     </span>
                   </label>
                   {selectedProductIds.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={bulkBusy}
-                        onClick={() => handleBulkProductsStatus('active')}
-                        className="shrink-0 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
-                      >
-                        Bật bán
-                      </button>
-                      <button
-                        type="button"
-                        disabled={bulkBusy}
-                        onClick={() => handleBulkProductsStatus('draft')}
-                        className="shrink-0 rounded-md bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
-                      >
-                        Ẩn nháp
-                      </button>
-                      <button
-                        type="button"
-                        disabled={bulkBusy}
-                        onClick={handleBulkProductsDelete}
-                        className="shrink-0 rounded-md bg-red-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
-                      >
-                        Xóa
-                      </button>
+                    <div className="mt-1.5 flex w-full flex-col gap-1.5 border-t border-[var(--color-border)] pt-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={bulkBusy}
+                          onClick={() => handleBulkProductsStatus('active')}
+                          className="shrink-0 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
+                        >
+                          Bật bán
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bulkBusy}
+                          onClick={() => handleBulkProductsStatus('draft')}
+                          className="shrink-0 rounded-md bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
+                        >
+                          Ẩn nháp
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bulkBusy}
+                          onClick={() => void handleBulkProductsFeatured(true)}
+                          className="shrink-0 rounded-md bg-[var(--color-brand-rose)] px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
+                        >
+                          ★ Nổi bật
+                        </button>
+                        <button
+                          type="button"
+                          disabled={bulkBusy}
+                          onClick={handleBulkProductsDelete}
+                          className="shrink-0 rounded-md bg-red-600 px-2 py-1 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-50"
+                        >
+                          Xóa
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={bulkProductCatId}
+                          onChange={(e) => setBulkProductCatId(e.target.value)}
+                          className="h-7 min-w-0 flex-1 rounded-md border border-[var(--color-border-strong)] bg-white px-2 text-[11px]"
+                        >
+                          <option value="">Đổi danh mục hàng loạt...</option>
+                          {data.categories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={bulkBusy || !bulkProductCatId}
+                          onClick={() => void handleBulkProductsCategory()}
+                          className="h-7 shrink-0 rounded-md bg-[#1c1c1c] px-2.5 text-[10px] font-semibold text-white uppercase whitespace-nowrap disabled:opacity-40"
+                        >
+                          Chuyển
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2123,33 +2249,123 @@ export default function AdminDashboard() {
           {/* TAB 4: DUYỆT ĐÁNH GIÁ */}
           {tab === 'reviews' && (
             <div className="space-y-3">
+              {/* Thanh chọn & thao tác hàng loạt đánh giá */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[var(--color-border)] bg-white px-4 py-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#1c1c1c]">
+                  <input
+                    type="checkbox"
+                    checked={
+                      data.reviews.length > 0 &&
+                      data.reviews.every((r) => selectedReviewIds.includes(r.id))
+                    }
+                    onChange={(e) =>
+                      setSelectedReviewIds(
+                        e.target.checked ? data.reviews.map((r) => r.id) : [],
+                      )
+                    }
+                    className="h-4 w-4 accent-[var(--color-brand-rose)]"
+                  />
+                  <span>
+                    {selectedReviewIds.length > 0
+                      ? `Đã chọn ${selectedReviewIds.length}/${data.reviews.length} đánh giá`
+                      : `Chọn tất cả (${data.reviews.length} đánh giá)`}
+                  </span>
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {data.stats.pendingReviews > 0 && selectedReviewIds.length === 0 && (
+                    <button
+                      type="button"
+                      disabled={bulkBusy}
+                      onClick={() =>
+                        void handleBulkReviews(
+                          'approved',
+                          data.reviews.filter((r) => r.status !== 'approved').map((r) => r.id),
+                        )
+                      }
+                      className="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#2e9e7b] px-3.5 text-xs font-semibold text-white whitespace-nowrap hover:opacity-90 disabled:opacity-50"
+                    >
+                      Duyệt nhanh tất cả chờ duyệt ({data.stats.pendingReviews})
+                    </button>
+                  )}
+                  {selectedReviewIds.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => void handleBulkReviews('approved')}
+                        className="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#2e9e7b] px-3 text-xs font-semibold text-white whitespace-nowrap hover:opacity-90 disabled:opacity-50"
+                      >
+                        Duyệt ({selectedReviewIds.length})
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => void handleBulkReviews('pending')}
+                        className="inline-flex h-9 shrink-0 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        Tạm ẩn ({selectedReviewIds.length})
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bulkBusy}
+                        onClick={() => void handleBulkReviews('delete')}
+                        className="inline-flex h-9 shrink-0 items-center rounded-lg bg-red-600 px-3 text-xs font-semibold text-white whitespace-nowrap hover:opacity-90 disabled:opacity-50"
+                      >
+                        Xóa ({selectedReviewIds.length})
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
               {data.reviews.map((rev) => {
                 const suggested = reviewReplies[rev.id];
                 const isGeneratingReply = reviewReplyBusyId === rev.id;
+                const revChecked = selectedReviewIds.includes(rev.id);
                 return (
                   <div
                     key={rev.id}
-                    className="space-y-3 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:p-5 text-xs"
+                    className={`space-y-3 rounded-xl border bg-white p-4 sm:p-5 text-xs transition ${
+                      revChecked
+                        ? 'border-[var(--color-brand-rose)] ring-2 ring-[var(--color-brand-rose)]/20'
+                        : 'border-[var(--color-border)]'
+                    }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="min-w-0 max-w-2xl flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                              rev.status === 'approved'
-                                ? 'bg-emerald-50 text-[#2e9e7b]'
-                                : 'bg-amber-100 text-amber-900'
-                            }`}
-                          >
-                            {rev.status === 'approved' ? 'Đã duyệt' : 'Chờ duyệt'}
-                          </span>
-                          <span className="font-semibold">{rev.productTitle}</span>
-                          <span className="text-[#f6a429]">{'★'.repeat(rev.rating)}</span>
+                      <div className="flex min-w-0 max-w-2xl flex-1 items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={revChecked}
+                          aria-label={`Chọn đánh giá ${rev.title}`}
+                          onChange={() =>
+                            setSelectedReviewIds((prev) =>
+                              prev.includes(rev.id)
+                                ? prev.filter((id) => id !== rev.id)
+                                : [...prev, rev.id],
+                            )
+                          }
+                          className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--color-brand-rose)]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                                rev.status === 'approved'
+                                  ? 'bg-emerald-50 text-[#2e9e7b]'
+                                  : 'bg-amber-100 text-amber-900'
+                              }`}
+                            >
+                              {rev.status === 'approved' ? 'Đã duyệt' : 'Chờ duyệt'}
+                            </span>
+                            <span className="font-semibold">{rev.productTitle}</span>
+                            <span className="text-[#f6a429]">{'★'.repeat(rev.rating)}</span>
+                          </div>
+                          <div className="mt-2 font-semibold">
+                            {rev.title} — <span className="font-normal text-[#666]">{rev.authorName}</span>
+                          </div>
+                          <p className="mt-1 text-[#666]">{rev.body}</p>
                         </div>
-                        <div className="mt-2 font-semibold">
-                          {rev.title} — <span className="font-normal text-[#666]">{rev.authorName}</span>
-                        </div>
-                        <p className="mt-1 text-[#666]">{rev.body}</p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">

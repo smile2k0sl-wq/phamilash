@@ -40,7 +40,63 @@ export default function AdminMediaLibraryTab({ onToast }: Props) {
   const [dragging, setDragging] = useState(false);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<MediaItem | null>(null);
+  const [multiSelect, setMultiSelect] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const toggleKey = (key: string) =>
+    setSelectedKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+
+  const handleBulkDeleteMedia = async () => {
+    if (!selectedKeys.length) return;
+    if (
+      !window.confirm(
+        `Xóa vĩnh viễn ${selectedKeys.length} ảnh khỏi Cloudflare R2? Ảnh đang dùng trên web sẽ bị lỗi hiển thị.`,
+      )
+    ) {
+      return;
+    }
+    setBulkDeleting(true);
+    try {
+      const res = await fetch('/api/admin/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'media_delete', keys: selectedKeys }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        deleted?: number;
+        error?: string;
+      };
+      if (!res.ok || data.ok === false) {
+        onToast(data.error ?? 'Xóa hàng loạt ảnh thất bại.');
+        return;
+      }
+      const delSet = new Set(selectedKeys);
+      setItems((prev) => prev.filter((x) => !delSet.has(x.key)));
+      if (selected && delSet.has(selected.key)) setSelected(null);
+      setSelectedKeys([]);
+      onToast(`Đã xóa ${data.deleted ?? delSet.size} ảnh khỏi R2.`);
+    } catch {
+      onToast('Lỗi mạng khi xóa ảnh hàng loạt.');
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
+  const handleBulkCopyUrls = async () => {
+    const urls = items.filter((i) => selectedKeys.includes(i.key)).map((i) => i.url);
+    if (!urls.length) return;
+    try {
+      await navigator.clipboard.writeText(urls.join('\n'));
+      onToast(`Đã copy ${urls.length} đường dẫn ảnh.`);
+    } catch {
+      onToast('Không thể copy đường dẫn.');
+    }
+  };
 
   const prefix = FOLDERS.find((f) => f.id === folder)?.prefix ?? '';
 
@@ -260,8 +316,63 @@ export default function AdminMediaLibraryTab({ onToast }: Props) {
           <button type="button" onClick={() => void load(false)} disabled={loading} className={`${secondary} min-h-[38px]`}>
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Làm mới
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMultiSelect((m) => !m);
+              setSelectedKeys([]);
+            }}
+            className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3.5 text-xs sm:text-sm font-semibold whitespace-nowrap ${
+              multiSelect
+                ? 'border-[#8f3855] bg-[#faf1f4] text-[#8f3855]'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            {multiSelect ? 'Tắt chọn nhiều' : 'Chọn nhiều ảnh'}
+          </button>
           <span className="inline-flex h-10 shrink-0 items-center text-xs text-slate-500">{visible.length} ảnh</span>
         </div>
+
+        {multiSelect && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#8f3855]/30 bg-[#faf1f4] px-4 py-2.5 text-xs">
+            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-[#8f3855]">
+              <input
+                type="checkbox"
+                checked={
+                  visible.length > 0 && visible.every((i) => selectedKeys.includes(i.key))
+                }
+                onChange={(e) =>
+                  setSelectedKeys(e.target.checked ? visible.map((i) => i.key) : [])
+                }
+                className="h-4 w-4 accent-[#8f3855]"
+              />
+              <span>
+                {selectedKeys.length > 0
+                  ? `Đã chọn ${selectedKeys.length} ảnh`
+                  : `Chọn tất cả (${visible.length} ảnh)`}
+              </span>
+            </label>
+            {selectedKeys.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleBulkCopyUrls()}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 whitespace-nowrap hover:bg-slate-50"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy {selectedKeys.length} URL
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkDeleting}
+                  onClick={() => void handleBulkDeleteMedia()}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white whitespace-nowrap hover:opacity-90 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Xóa {selectedKeys.length} ảnh R2
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {visible.length === 0 ? (
           <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
@@ -269,21 +380,37 @@ export default function AdminMediaLibraryTab({ onToast }: Props) {
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {visible.map((it) => (
+            {visible.map((it) => {
+              const isChecked = selectedKeys.includes(it.key);
+              return (
               <button
                 key={it.key}
                 type="button"
-                onClick={() => setSelected(it)}
-                className={`overflow-hidden rounded-xl border bg-white text-left ${
-                  selected?.key === it.key ? 'border-[#8f3855] ring-2 ring-[#8f3855]/30' : 'border-slate-200'
+                onClick={() => (multiSelect ? toggleKey(it.key) : setSelected(it))}
+                className={`relative overflow-hidden rounded-xl border bg-white text-left transition ${
+                  isChecked || selected?.key === it.key
+                    ? 'border-[#8f3855] ring-2 ring-[#8f3855]/30'
+                    : 'border-slate-200'
                 }`}
               >
+                {multiSelect && (
+                  <span
+                    className={`absolute top-2 left-2 z-10 flex h-5 w-5 items-center justify-center rounded-md border text-[10px] font-bold ${
+                      isChecked
+                        ? 'border-[#8f3855] bg-[#8f3855] text-white'
+                        : 'border-slate-300 bg-white/90 text-transparent'
+                    }`}
+                  >
+                    ✓
+                  </span>
+                )}
                 <div className="aspect-square bg-slate-50">
                   <img src={it.url} alt={it.key} loading="lazy" className="h-full w-full object-cover" />
                 </div>
                 <p className="truncate px-2 py-1.5 text-[11px] text-slate-600">{it.key.split('/').pop()}</p>
               </button>
-            ))}
+              );
+            })}
           </div>
         )}
 
