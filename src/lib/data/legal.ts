@@ -30,6 +30,6 @@ export const LEGAL_ENTITY = {
   ordersEmail: 'orders@phamilash.com',
   wholesaleEmail: 'wholesale@phamilash.com',
   privacyEmail: 'privacy@phamilash.com',
-  moitNoticeUrl:
-    'https://online.gov.vn/nen-tang/4d0c3792-3ce9-46d8-88d8-5e47ad2e95ef',
+  /** Fill with the new online.gov.vn URL specifically approved for phamilash.com after MOIT approval */
+  moitNoticeUrl: '',
 } as const;
