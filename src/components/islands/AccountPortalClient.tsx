@@ -17,6 +17,7 @@ import {
 import type { AdminOrder } from '../../lib/repositories/types';
 import { formatMoneyFromUsdCents } from '../../lib/utils/currency';
 import { storefrontStore, useStorefront } from '../../lib/store/storefront-store';
+import type { LashCashSummary } from '../../lib/utils/loyalty';
 
 type AuthMode = 'otp' | 'password' | 'guest';
 
@@ -55,6 +56,7 @@ export default function AccountPortalClient() {
   const [notice, setNotice] = useState<string | null>(null);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [loyalty, setLoyalty] = useState<LashCashSummary | null>(null);
 
   useEffect(() => {
     try {
@@ -71,9 +73,19 @@ export default function AccountPortalClient() {
     if (!session?.email) return;
     setLoadingOrders(true);
     fetch(`/api/account/orders?email=${encodeURIComponent(session.email)}`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ orders: AdminOrder[] }>) : { orders: [] }))
-      .then((data) => setOrders(data.orders ?? []))
-      .catch(() => setOrders([]))
+      .then((r) =>
+        r.ok
+          ? (r.json() as Promise<{ orders: AdminOrder[]; loyalty?: LashCashSummary }>)
+          : { orders: [] as AdminOrder[], loyalty: undefined },
+      )
+      .then((data) => {
+        setOrders(data.orders ?? []);
+        setLoyalty(data.loyalty ?? null);
+      })
+      .catch(() => {
+        setOrders([]);
+        setLoyalty(null);
+      })
       .finally(() => setLoadingOrders(false));
   }, [session?.email]);
 
@@ -90,6 +102,7 @@ export default function AccountPortalClient() {
   const handleSignOut = () => {
     setSession(null);
     setOrders([]);
+    setLoyalty(null);
     setOtpStep('email');
     setOtpDigits(['', '', '', '', '', '']);
     try {
@@ -184,10 +197,7 @@ export default function AccountPortalClient() {
 
   // SIGNED-IN CUSTOMER DASHBOARD (Full-Width 12-Col Layout)
   if (session) {
-    const totalSpentCents = orders
-      .filter((o) => o.paymentStatus === 'paid')
-      .reduce((sum, o) => sum + o.totalCents, 0);
-    const lashCashPoints = Math.round((totalSpentCents / 100) * 5) + 150;
+    const lashCashPoints = loyalty?.points ?? 0;
 
     return (
       <div
@@ -225,7 +235,7 @@ export default function AccountPortalClient() {
               {lashCashPoints.toLocaleString()} pts
             </div>
             <div className="mt-1 text-xs font-light text-[var(--color-muted)]">
-              Worth ${(lashCashPoints / 50).toFixed(2)} USD toward future restocks
+              Worth ${((loyalty?.redeemableUsdCents ?? 0) / 100).toFixed(2)} USD toward future restocks
             </div>
           </div>
           <div className="rounded-2xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-sm)]">
@@ -248,6 +258,80 @@ export default function AccountPortalClient() {
             </div>
             <div className="mt-1 text-xs font-light text-[var(--color-muted)]">
               Auto-applied in Cart on 3 / 6 / 12+ trays
+            </div>
+          </div>
+        </div>
+
+        {/* Lash Cash Rewards & Salon Tier Card */}
+        <div
+          data-testid="lash-cash-card"
+          className="mt-6 rounded-2xl border border-[var(--color-border)] bg-gradient-to-br from-[#22201f] via-[#34242b] to-[#6d3549] p-6 text-white shadow-[var(--shadow-sm)] sm:p-8"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="text-[11px] font-semibold tracking-[0.14em] text-[var(--color-brand-pastel)] uppercase">
+                Lash Cash Rewards
+              </div>
+              <div className="mt-2 text-4xl font-semibold">
+                {(loyalty?.points ?? 0).toLocaleString()} <span className="text-base font-light">pts</span>
+              </div>
+              <p className="mt-1 text-xs font-light text-white/75">
+                Earn 10 pts per $1 on paid orders · 100 pts = $1.00 credit
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[11px] font-semibold tracking-[0.12em] text-[var(--color-brand-rose)] uppercase">
+              <Sparkles className="h-3.5 w-3.5" />
+              {loyalty?.tier ?? 'Studio Member'}
+            </span>
+          </div>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            <div className="rounded-xl bg-white/10 p-4">
+              <div className="text-[10px] font-semibold tracking-[0.12em] text-white/70 uppercase">
+                Redeemable Credit
+              </div>
+              <div className="mt-1 text-xl font-semibold">
+                ${((loyalty?.redeemableUsdCents ?? 0) / 100).toFixed(2)} USD
+              </div>
+            </div>
+            <div className="rounded-xl bg-white/10 p-4">
+              <div className="text-[10px] font-semibold tracking-[0.12em] text-white/70 uppercase">
+                Lifetime Paid Orders
+              </div>
+              <div className="mt-1 text-xl font-semibold">{loyalty?.paidOrderCount ?? 0}</div>
+            </div>
+            <div className="rounded-xl bg-white/10 p-4">
+              <div className="text-[10px] font-semibold tracking-[0.12em] text-white/70 uppercase">
+                Lifetime Spend
+              </div>
+              <div className="mt-1 text-xl font-semibold">
+                ${((loyalty?.lifetimeSpendUsdCents ?? 0) / 100).toFixed(2)} USD
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <div className="flex items-center justify-between text-[11px] font-medium text-white/80">
+              <span>{loyalty?.tier ?? 'Studio Member'}</span>
+              <span>
+                {loyalty?.nextTier
+                  ? `${loyalty.pointsToNextTier.toLocaleString()} pts to ${loyalty.nextTier}`
+                  : loyalty
+                    ? 'Top tier unlocked'
+                    : '1,000 pts to Pro Artist'}
+              </span>
+            </div>
+            <div
+              className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-white/20"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={loyalty?.progressPercent ?? 0}
+            >
+              <div
+                className="h-full rounded-full bg-[var(--color-brand-pastel)] transition-all"
+                style={{ width: `${loyalty?.progressPercent ?? 0}%` }}
+              />
             </div>
           </div>
         </div>
@@ -449,7 +533,7 @@ export default function AccountPortalClient() {
 
             <ul className="mt-8 space-y-3.5 text-xs font-light text-white/90">
               {[
-                'Earn 5 Lash Cash points per $1 USD spent on every studio order',
+                'Earn 10 Lash Cash points per $1 USD spent on every studio order',
                 'Instant DHL / FedEx tracking timeline & 1-click tray reordering',
                 'Automatic Salon Tiered Savings (3+ 5% · 6+ 10% · 12+ 15%) synced to cart',
                 'Zero password required — or sign in with Google / Apple in 1 tap',

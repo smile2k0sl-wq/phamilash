@@ -116,3 +116,9 @@ Khi website đã vận hành ổn định và bắt đầu có đơn hàng đề
    - Nếu chạy Ads mạnh vượt mức miễn phí của Cloudflare Workers, chỉ cần nâng cấp lên gói **Workers Paid ($5/tháng)** bằng **1 cú bấm trên Cloudflare Dashboard**, hoàn toàn không phải sửa code hay chuyển server.
 5. **Tùy chọn mở lại tính năng `Digital Lash Try-On`:**
    - Khi có bộ ảnh mẫu mắt / công nghệ AR riêng của Phamilash, chỉ cần bật lại cờ `enableDigitalTryOn` trong `/mi-tam` để khách thử dáng mi trực tiếp trên web.
+6. **Thông báo đơn hàng mới tức thì về Telegram / Zalo Bot cho Chủ shop:**
+   - Ngay khi PayPal / Stripe xác nhận thanh toán (`paid`), gửi tin nhắn tức thì gồm mã đơn, tên khách, địa chỉ, danh sách **SKU gốc Sapo + Sapo Variant ID** và tổng USD về điện thoại để kho đóng hàng trong 5 phút.
+7. **Email tự động Kéo lại Giỏ hàng bỏ quên (Abandoned Cart) & Xin Đánh giá sau 10 ngày nhận hàng:**
+   - Tự động gửi email nhắc đơn qua Resend kèm mã ưu đãi 5% cho khách bỏ quên giỏ hàng, và gửi email mời đánh giá kèm ảnh thật sau 10 ngày giao thành công để tăng sao uy tín quốc tế.
+8. **AI Tự đặt tên file & gắn thẻ Alt SEO cho ảnh tải lên kho R2:**
+   - Tự động sinh mô tả `alt` tiếng Anh chuẩn SEO cho mọi ảnh sản phẩm & blog mới tải lên R2, giúp hình ảnh Phami Lash lên top Google Images quốc tế.

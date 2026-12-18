@@ -280,6 +280,25 @@ export interface ArticleInput {
   category?: string;
   imageUrl?: string | null;
   updatedAt?: string | null;
+  coverImageUrl?: string;
+  seoTitle?: string;
+  seoDescription?: string;
+}
+
+export function buildFaqPageJsonLd(
+  faqs: Array<{ question: string; answer: string }>,
+): JsonLdObject | null {
+  const valid = faqs.filter((f) => f.question.trim() && f.answer.trim());
+  if (valid.length === 0) return null;
+  return {
+    '@context': SCHEMA_CONTEXT,
+    '@type': 'FAQPage',
+    mainEntity: valid.map((f) => ({
+      '@type': 'Question',
+      name: f.question,
+      acceptedAnswer: { '@type': 'Answer', text: f.answer },
+    })),
+  };
 }
 
 export function buildArticleJsonLd(post: ArticleInput, siteUrl: string): JsonLdObject {
@@ -290,8 +309,8 @@ export function buildArticleJsonLd(post: ArticleInput, siteUrl: string): JsonLdO
     '@type': 'BlogPosting',
     '@id': `${url}#article`,
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
-    headline: post.title,
-    description: post.excerpt,
+    headline: post.seoTitle || post.title,
+    description: post.seoDescription || post.excerpt,
     url,
     datePublished: post.publishedAt,
     dateModified: post.updatedAt ?? post.publishedAt,
@@ -307,7 +326,8 @@ export function buildArticleJsonLd(post: ArticleInput, siteUrl: string): JsonLdO
     },
   };
   if (post.category) node.articleSection = post.category;
-  if (post.imageUrl) node.image = absoluteUrl(siteUrl, post.imageUrl);
+  const image = post.coverImageUrl || post.imageUrl;
+  if (image) node.image = absoluteUrl(siteUrl, image);
   return node;
 }
 

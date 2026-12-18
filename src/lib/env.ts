@@ -6,6 +6,7 @@ export interface CloudflareWorkerEnv {
   PUBLIC_SITE_URL?: string;
   DB?: D1Database;
   MEDIA_BUCKET?: R2Bucket;
+  AI?: { run: (model: string, input: Record<string, unknown>) => Promise<unknown> };
   // Phase 3 Payment & Email secrets (local via .dev.vars, prod via `wrangler secret put`)
   PAYPAL_CLIENT_ID?: string;
   PAYPAL_CLIENT_SECRET?: string;
@@ -30,6 +31,11 @@ export interface CloudflareWorkerEnv {
   SAPO_STORE_DOMAIN?: string;
   SAPO_API_KEY?: string;
   SAPO_API_SECRET?: string;
+  // Admin passcode login fallback & scheduled-job secret
+  ADMIN_ACCESS_PASSCODE?: string;
+  CRON_SECRET?: string;
+  // Optional Google Gemini API key for AI Studio Assistant (falls back to Cloudflare Workers AI / smart templates)
+  GEMINI_API_KEY?: string;
 }
 
 type EnvLike = Record<string, string | undefined>;
@@ -51,6 +57,9 @@ function readOptionalPhaseEnv(cfEnv: EnvLike, pEnv: EnvLike) {
     SAPO_STORE_DOMAIN: pick('SAPO_STORE_DOMAIN'),
     SAPO_API_KEY: pick('SAPO_API_KEY'),
     SAPO_API_SECRET: pick('SAPO_API_SECRET'),
+    ADMIN_ACCESS_PASSCODE: pick('ADMIN_ACCESS_PASSCODE'),
+    CRON_SECRET: pick('CRON_SECRET'),
+    GEMINI_API_KEY: pick('GEMINI_API_KEY'),
   };
 }
 

@@ -1,5 +1,5 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { getBlogArticleBySlug, listBlogArticles, renderBlogMarkdownToHtml } from '../../../lib/blog/articles';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { resolveCommerceRepository } from '../../../lib/repositories';
 import SmartProductCard from '../../../components/storefront/SmartProductCard';
@@ -8,38 +8,59 @@ import JsonLd from '../../../components/seo/JsonLd.astro';
 import {
   buildArticleJsonLd,
   buildBreadcrumbJsonLd,
+  buildFaqPageJsonLd,
 } from '../../../lib/seo/jsonld';
 
 const { slug = '' } = Astro.params;
-const allPosts = await getCollection('blog');
-const post = allPosts.find((p) => p.id === slug);
+const post = await getBlogArticleBySlug(slug);
 
 if (!post) {
   return new Response('Article not found', { status: 404 });
 }
 
-const { Content } = await render(post);
-const otherPosts = allPosts.filter((p) => p.id !== post.id);
+const otherPosts = (await listBlogArticles()).filter((p) => p.slug !== post.slug).slice(0, 3);
 const { repo } = await resolveCommerceRepository();
-const relatedProducts = await repo.getFeaturedProducts(2);
+const linkedProducts = (
+  await Promise.all(post.relatedProductSlugs.slice(0, 4).map((s) => repo.getProductBySlug(s)))
+).filter((p): p is NonNullable<typeof p> => Boolean(p));
+const relatedProducts =
+  linkedProducts.length > 0 ? linkedProducts : await repo.getFeaturedProducts(2);
+const bodyHtml = renderBlogMarkdownToHtml(post.bodyMarkdown);
+const publishedDate = post.publishedAt.slice(0, 10);
 
 const siteUrl = (Astro.site ?? Astro.url).origin;
 const jsonLd = [
-  buildArticleJsonLd({ slug: post.id, ...post.data }, siteUrl),
+  buildArticleJsonLd(
+    {
+      slug: post.slug,
+      title: post.title,
+      excerpt: post.excerpt,
+      publishedAt: post.publishedAt,
+      updatedAt: post.updatedAt,
+      author: post.author,
+      category: post.category,
+      coverImageUrl: post.coverImageUrl,
+      seoTitle: post.seoTitle,
+      seoDescription: post.seoDescription,
+    },
+    siteUrl,
+  ),
   buildBreadcrumbJsonLd(
     [
       { name: 'Home', url: '/' },
       { name: 'Blog', url: '/blogs/news' },
-      { name: post.data.title, url: `/blogs/news/${post.id}` },
+      { name: post.title, url: `/blogs/news/${post.slug}` },
     ],
     siteUrl,
   ),
 ];
+const faqJsonLd = buildFaqPageJsonLd(post.faq);
+if (faqJsonLd) jsonLd.push(faqJsonLd);
 ---
 
 <BaseLayout
-  title={`${post.data.title} | Phami Lash Blog`}
-  description={post.data.excerpt}
+  title={`${post.seoTitle || post.title} | Phami Lash Blog`}
+  description={post.seoDescription || post.excerpt}
 >
   <JsonLd slot="head" data={jsonLd} />
   <!-- Full-Width Editorial Header Band -->
@@ -49,18 +70,18 @@ const jsonLd = [
       <span>/</span>
       <a href="/blogs/news" class="hover:text-[var(--color-ink)]">Blog</a>
       <span>/</span>
-      <span class="truncate font-medium text-[var(--color-brand-rose)]">{post.data.category}</span>
+      <span class="truncate font-medium text-[var(--color-brand-rose)]">{post.category}</span>
     </nav>
 
     <div class="mt-4 max-w-4xl">
       <div class="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-[11px] font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase shadow-xs">
-        {post.data.category} · {post.data.publishedAt} · {post.data.readTimeMinutes} min read
+        {post.category} · {publishedDate} · {post.readTimeMinutes} min read
       </div>
       <h1 class="mt-4 text-3xl font-semibold leading-tight tracking-[0.04em] text-[var(--color-ink)] uppercase sm:text-4xl lg:text-5xl">
-        {post.data.title}
+        {post.title}
       </h1>
       <p class="mt-3 text-sm font-light text-[var(--color-muted)]">
-        By <strong class="font-medium text-[var(--color-ink)]">{post.data.author}</strong> · Phami Lash International Lash Education
+        By <strong class="font-medium text-[var(--color-ink)]">{post.author}</strong> · Phami Lash International Lash Education
       </p>
     </div>
   </section>
@@ -70,19 +91,48 @@ const jsonLd = [
     <div class="grid gap-10 lg:grid-cols-12">
       <!-- Main Article Content (8 Columns) -->
       <article class="lg:col-span-8">
-        <div class="flex aspect-[16/9] items-center justify-center rounded-3xl border border-[var(--color-border)] bg-[var(--color-media-frame)] text-xs tracking-[0.14em] text-[var(--color-muted)] uppercase">
-          Article Hero Image Slot · {post.data.category}
+        <div class="flex aspect-[16/9] items-center justify-center overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-media-frame)] text-xs tracking-[0.14em] text-[var(--color-muted)] uppercase">
+          {post.coverImageUrl ? (
+            <img src={post.coverImageUrl} alt={post.title} class="h-full w-full object-cover" />
+          ) : (
+            <>Article Hero Image Slot · {post.category}</>
+          )}
         </div>
 
+        {post.keyTakeaways.length > 0 && (
+          <section
+            data-testid="key-takeaways"
+            class="mt-8 rounded-3xl border border-[var(--color-brand-rose)]/30 bg-[var(--color-canvas-blush)] p-6 shadow-[var(--shadow-sm)] sm:p-8"
+          >
+            <h2 class="text-xs font-semibold tracking-[0.16em] text-[var(--color-brand-rose)] uppercase">
+              Key Takeaways (TL;DR)
+            </h2>
+            <ul class="mt-3 list-disc space-y-2 pl-5 text-sm font-light leading-relaxed text-[var(--color-ink)]">
+              {post.keyTakeaways.map((item) => <li>{item}</li>)}
+            </ul>
+          </section>
+        )}
+
         <div class="mt-8 rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)] sm:p-10">
-          <div class="space-y-5 text-[15px] font-light leading-relaxed text-[var(--color-ink)] [&_blockquote]:rounded-2xl [&_blockquote]:border [&_blockquote]:border-[var(--color-border)] [&_blockquote]:bg-[var(--color-canvas-blush)]/75 [&_blockquote]:p-5 [&_blockquote]:text-sm [&_blockquote]:shadow-[var(--shadow-sm)] [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-[0.05em] [&_h2]:uppercase [&_h3]:mt-6 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:uppercase [&_li]:ml-5 [&_li]:list-disc [&_strong]:font-semibold">
-            <Content />
-          </div>
+          <div class="space-y-5 text-[15px] font-light leading-relaxed text-[var(--color-ink)] [&_blockquote]:rounded-2xl [&_blockquote]:border [&_blockquote]:border-[var(--color-border)] [&_blockquote]:bg-[var(--color-canvas-blush)]/75 [&_blockquote]:p-5 [&_blockquote]:text-sm [&_blockquote]:shadow-[var(--shadow-sm)] [&_h2]:mt-8 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:tracking-[0.05em] [&_h2]:uppercase [&_h3]:mt-6 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:uppercase [&_ul]:space-y-1 [&_ul]:pl-5 [&_ul>li]:list-disc [&_ol]:space-y-1 [&_ol]:pl-5 [&_ol>li]:list-decimal [&_a]:text-[var(--color-brand-rose)] [&_a]:underline [&_img]:my-4 [&_table]:w-full [&_table]:text-sm [&_th]:border [&_th]:border-[var(--color-border)] [&_th]:p-2 [&_th]:text-left [&_td]:border [&_td]:border-[var(--color-border)] [&_td]:p-2 [&_strong]:font-semibold" set:html={bodyHtml} />
+          {post.faq.length > 0 && (
+            <section data-testid="blog-faq" class="mt-10 border-t border-[var(--color-border)] pt-8">
+              <h2 class="text-xl font-semibold tracking-[0.05em] uppercase">Frequently Asked Questions</h2>
+              <div class="mt-4 space-y-3">
+                {post.faq.map((item) => (
+                  <details class="rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas-blush)]/50 p-4">
+                    <summary class="cursor-pointer text-sm font-semibold">{item.question}</summary>
+                    <p class="mt-2 text-sm font-light leading-relaxed text-[var(--color-muted)]">{item.answer}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
           <div class="mt-8 border-t border-[var(--color-border)] pt-6">
             <SocialShareBar
               client:visible
-              url={`${siteUrl}/blogs/news/${post.id}`}
-              title={post.data.title}
+              url={`${siteUrl}/blogs/news/${post.slug}`}
+              title={post.title}
             />
           </div>
         </div>
@@ -152,14 +202,14 @@ const jsonLd = [
       <div class="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {otherPosts.map((p) => (
           <a
-            href={`/blogs/news/${p.id}`}
+            href={`/blogs/news/${p.slug}`}
             class="focal-btn rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)] transition hover:border-[var(--color-brand-rose)] hover:shadow-[var(--shadow-md)]"
           >
             <div class="text-[11px] font-semibold tracking-[0.12em] text-[var(--color-brand-rose)] uppercase">
-              {p.data.category} · {p.data.readTimeMinutes} min read
+              {p.category} · {p.readTimeMinutes} min read
             </div>
-            <div class="mt-2 text-base font-semibold uppercase">{p.data.title}</div>
-            <p class="mt-2 text-xs font-light leading-relaxed text-[var(--color-muted)]">{p.data.excerpt}</p>
+            <div class="mt-2 text-base font-semibold uppercase">{p.title}</div>
+            <p class="mt-2 text-xs font-light leading-relaxed text-[var(--color-muted)]">{p.excerpt}</p>
           </a>
         ))}
       </div>

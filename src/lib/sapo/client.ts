@@ -43,13 +43,17 @@ export function buildSapoOrderBody(payload: SapoOrderPushPayload) {
         first_name: payload.customerName,
         address1: payload.shippingAddress,
       },
-      line_items: payload.lines.map((line) => ({
-        sku: line.sku,
-        title: line.title,
-        variant_title: line.variantTitle,
-        quantity: line.quantity,
-        price: line.unitPriceUsd.toFixed(2),
-      })),
+      line_items: payload.lines.map((line) => {
+        const variantIdRaw = line.sapoVariantId?.trim() ?? '';
+        return {
+          sku: line.sapoSku?.trim() || line.sku,
+          ...(/^\d+$/.test(variantIdRaw) ? { variant_id: Number(variantIdRaw) } : {}),
+          title: line.title,
+          variant_title: line.variantTitle,
+          quantity: line.quantity,
+          price: line.unitPriceUsd.toFixed(2),
+        };
+      }),
     },
   };
 }
@@ -133,15 +137,22 @@ export async function fetchSapoInventorySnapshot(
     );
     if (!res.ok) return { ok: false, items: [] };
     const data = (await res.json()) as {
-      variants?: Array<{ sku?: string; inventory_quantity?: number }>;
+      variants?: Array<{
+        id?: number | string;
+        sku?: string;
+        inventory_quantity?: number;
+      }>;
     };
     const skuSet = new Set(skus.map((s) => s.toUpperCase()));
     const items: SapoInventoryItem[] = [];
     for (const v of data.variants ?? []) {
-      if (v.sku && skuSet.has(v.sku.toUpperCase())) {
+      const matchesSku = !!v.sku && skuSet.has(v.sku.toUpperCase());
+      const matchesId = v.id != null && skuSet.has(String(v.id).toUpperCase());
+      if (matchesSku || matchesId) {
         items.push({
-          sku: v.sku,
+          sku: v.sku ?? String(v.id),
           available: Math.max(0, Number(v.inventory_quantity ?? 0)),
+          sapoVariantId: v.id ? String(v.id) : undefined,
         });
       }
     }

@@ -112,10 +112,14 @@ export const POST: APIRoute = async ({ request, url }) => {
       });
     }
 
-    // 3. Local Sandbox Simulator (only permitted when real keys are absent on local dev)
-    const isLocalHost =
-      url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-    if (body.sandboxSim && isLocalHost) {
+    // 3. Preview / Local Sandbox Simulator (permitted on localhost & *.workers.dev ONLY when real gateway keys are unset)
+    const isPreviewHost =
+      url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1' ||
+      url.hostname.endsWith('.workers.dev');
+    const realProviderConfigured =
+      provider === 'paypal' ? isPayPalConfigured(env) : isStripeConfigured(env);
+    if (body.sandboxSim && isPreviewHost && !realProviderConfigured) {
       if (body.simulateOutcome === 'failed') {
         const failed = await repo.markOrderFailed(order.id);
         return new Response(

@@ -1,4 +1,10 @@
 import { defineMiddleware } from 'astro:middleware';
+import { getWorkerEnv } from './lib/env';
+import {
+  ADMIN_SESSION_COOKIE,
+  parseCookieHeader,
+  verifyAdminSessionToken,
+} from './lib/security/admin-auth';
 
 function isLocalHost(hostname: string): boolean {
   return (
@@ -9,16 +15,47 @@ function isLocalHost(hostname: string): boolean {
   );
 }
 
+const LOGIN_HTML = `<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Đăng nhập quản trị · Phami Lash</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f4f2;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#282828;padding:16px}
+.card{width:100%;max-width:400px;background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(34,32,31,.12);overflow:hidden}
+.head{background:#22201f;padding:28px 24px;text-align:center}.head img{height:44px;max-width:80%}
+.body{padding:28px 24px}h1{margin:0 0 6px;font-size:20px}p{margin:0 0 20px;color:#6b6460;font-size:14px}
+input{width:100%;height:44px;border:1px solid #d9d2ce;border-radius:8px;padding:0 14px;font-size:15px;outline:none}input:focus{border-color:#8f3855}
+button{width:100%;height:44px;margin-top:14px;border:0;border-radius:8px;background:#8f3855;color:#fff;font-size:15px;font-weight:600;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+#err{min-height:20px;margin-top:12px;color:#b3261e;font-size:13px}
+</style></head><body>
+<form class="card" id="f"><div class="head"><img src="/brand/phami-lash-refined-blush-registered.svg" alt="Phami Lash"></div>
+<div class="body"><h1>Đăng nhập quản trị</h1><p>Nhập mật khẩu để truy cập khu vực quản lý.</p>
+<input id="p" type="password" placeholder="Mật khẩu quản trị" autocomplete="current-password" autofocus required>
+<button id="b" type="submit">Đăng nhập</button><div id="err" role="alert"></div></div></form>
+<script>
+var f=document.getElementById('f'),p=document.getElementById('p'),b=document.getElementById('b'),e=document.getElementById('err');
+f.addEventListener('submit',function(ev){ev.preventDefault();e.textContent='';b.disabled=true;
+fetch('/api/admin/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({passcode:p.value})})
+.then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+.then(function(x){if(x.ok&&x.d.ok){location.href='/mi-tam';}else{e.textContent=x.d.error||'Đăng nhập thất bại.';b.disabled=false;}})
+.catch(function(){e.textContent='Không thể kết nối máy chủ.';b.disabled=false;});});
+</script></body></html>`;
+
 /**
- * Cloudflare Access Zero Trust guard for /mi-tam and /api/admin.
- * - Production (Cloudflare Workers): requires Cf-Access-Authenticated-User-Email header.
- * - Localhost dev: allows direct preview with a visible local-dev banner.
+ * Admin guard for /mi-tam and /api/admin.
+ * Allows: Cloudflare Access identity, localhost dev, or a valid passcode session cookie.
  */
 export const onRequest = defineMiddleware(async ({ request, url }, next) => {
+  // Canonical 301 redirect: www.phamilash.com -> phamilash.com
+  if (url.hostname === 'www.phamilash.com') {
+    return Response.redirect(
+      `https://phamilash.com${url.pathname}${url.search}`,
+      301,
+    );
+  }
+
   const isAdminPath =
     url.pathname.startsWith('/mi-tam') || url.pathname.startsWith('/api/admin');
 
-  if (!isAdminPath) {
+  if (!isAdminPath || url.pathname === '/api/admin/auth') {
     return next();
   }
 
@@ -27,17 +64,32 @@ export const onRequest = defineMiddleware(async ({ request, url }, next) => {
     return next();
   }
 
+  const env = await getWorkerEnv();
+  const passcode = env.ADMIN_ACCESS_PASSCODE?.trim();
+  if (passcode) {
+    const token = parseCookieHeader(request.headers.get('cookie'), ADMIN_SESSION_COOKIE);
+    if (await verifyAdminSessionToken(token, passcode)) {
+      return next();
+    }
+  }
+
   if (url.pathname.startsWith('/api/admin')) {
     return new Response(
       JSON.stringify({
-        error:
-          'Unauthorized: Protect /mi-tam and /api/admin with Cloudflare Access Zero Trust.',
+        error: 'Unauthorized: Sign in via Cloudflare Access or Admin Passcode.',
       }),
       {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
       },
     );
+  }
+
+  if (passcode) {
+    return new Response(LOGIN_HTML, {
+      status: 401,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    });
   }
 
   return new Response(

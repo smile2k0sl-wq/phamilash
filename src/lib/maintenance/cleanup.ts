@@ -24,6 +24,8 @@ export interface MaintenanceHealthReport {
     metaCapiConfigured: boolean;
     tiktokApiConfigured: boolean;
     customDomainConfigured: boolean;
+    adminPasscodeConfigured: boolean;
+    cronSecretConfigured: boolean;
     siteUrl: string;
   };
 }
@@ -50,6 +52,7 @@ export async function getMaintenanceHealth(): Promise<MaintenanceHealthReport> {
     !siteUrl.includes('127.0.0.1') &&
     !siteUrl.includes('localhost');
 
+  const secretEnv = env as unknown as { ADMIN_ACCESS_PASSCODE?: string; CRON_SECRET?: string };
   const integrations = {
     turnstileConfigured: Boolean(env.TURNSTILE_SECRET_KEY?.trim()),
     sapoConfigured: Boolean(env.SAPO_STORE_DOMAIN?.trim() && env.SAPO_API_KEY?.trim()),
@@ -66,6 +69,8 @@ export async function getMaintenanceHealth(): Promise<MaintenanceHealthReport> {
       env.PUBLIC_TIKTOK_PIXEL_ID?.trim() && env.TIKTOK_EVENTS_ACCESS_TOKEN?.trim(),
     ),
     customDomainConfigured,
+    adminPasscodeConfigured: Boolean(secretEnv.ADMIN_ACCESS_PASSCODE?.trim()),
+    cronSecretConfigured: Boolean(secretEnv.CRON_SECRET?.trim()),
     siteUrl,
   };
 

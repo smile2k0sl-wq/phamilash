@@ -22,7 +22,13 @@ const ROOT = process.cwd();
 const DATA_DIR = path.join(ROOT, 'data-import');
 const REF_XLSX = path.join(DATA_DIR, 'HOÀN THÀNH SỬA GIÁ.xlsx');
 const CLEAN_CSV = path.join(DATA_DIR, 'PHAMILASH-BANG-GIA-USD-REVIEW.csv');
-const OUT_XLSX = path.join(DATA_DIR, 'PHAMILASH-BANG-GIA-USD-REVIEW.xlsx');
+const D1_MAP_JSON = path.join(DATA_DIR, 'd1-variants-map.json');
+const RAW_VARS_JSON = path.join(DATA_DIR, 'extracted', 'variants.json');
+const cliOutArg = process.argv.find((a) => a.startsWith('--out='));
+const OUT_XLSX = cliOutArg
+  ? path.resolve(ROOT, cliOutArg.slice('--out='.length))
+  : path.join(DATA_DIR, 'PHAMILASH-BANG-GIA-USD-REVIEW.xlsx');
+const SRC_XLSX = path.join(DATA_DIR, 'PHAMILASH-BANG-GIA-USD-REVIEW.xlsx');
 const OUT_CSV = path.join(DATA_DIR, 'PHAMILASH-BANG-GIA-USD-REVIEW.csv');
 
 const FX_RATE = 25400;
@@ -177,37 +183,92 @@ async function main() {
   const rawRows = loadCleanRows();
   console.log(`[excel] Loaded ${rawRows.length} clean variants and ${byVarId.size} reference variation rows.`);
 
-  // Enrich every clean row with reference metadata & exact group attributes
-  const items = rawRows.map((r, originalIdx) => {
+  // Load live D1 map & extracted variants for 100% accurate D1 SKU + real Sapo Variant ID
+  const d1ByVarKey = new Map();
+  if (fs.existsSync(D1_MAP_JSON)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(D1_MAP_JSON, 'utf8'));
+      const results = Array.isArray(parsed) ? parsed[0]?.results ?? [] : [];
+      for (const row of results) {
+        if (row.id) d1ByVarKey.set(String(row.id), row);
+      }
+    } catch {
+      // ignore
+    }
+  }
+  const rawByVarId = new Map();
+  if (fs.existsSync(RAW_VARS_JSON)) {
+    try {
+      const rawVars = JSON.parse(fs.readFileSync(RAW_VARS_JSON, 'utf8'));
+      for (const rv of rawVars) {
+        if (rv.woo_variation_id) rawByVarId.set(Number(rv.woo_variation_id), rv);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // Also read existing Excel (if present) to preserve any user-entered VND prices & Sapo SKUs
+  const existingXlsxByVarId = new Map();
+  if (fs.existsSync(SRC_XLSX)) {
+    try {
+      const exWb = XLSX.readFile(SRC_XLSX);
+      const exWs = exWb.Sheets['HOÀN THÀNH XONG GIÁ'];
+      if (exWs) {
+        const exRows = XLSX.utils.sheet_to_json(exWs, { defval: '' });
+        for (const er of exRows) {
+          const vid = Number(er['ID phân loại'] || 0);
+          if (vid) existingXlsxByVarId.set(vid, er);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  // Enrich every clean row with reference metadata, live D1 SKU & real Sapo Variant ID (excluding discontinued prod-909)
+  const items = rawRows
+    .filter((r) => Number(r['ID SP cha']) !== 909)
+    .map((r, originalIdx) => {
     const parentId = Number(r['ID SP cha']) || 0;
     const varId = Number(r['ID phân loại']) || 0;
     const refVar = byVarId.get(varId);
     const refParent = byParentId.get(parentId);
+    const d1Row = parentId && varId ? d1ByVarKey.get(`var-${parentId}-${varId}`) : null;
+    const rawVar = varId ? rawByVarId.get(varId) : null;
+    const exRow = varId ? existingXlsxByVarId.get(varId) : null;
 
     const categoryLabel =
       (refVar && refVar.categoryVi) ||
       (refParent && refParent.categoryVi) ||
       String(r['Danh mục'] || '').trim();
 
-    const titleEn = String(r['Tên sản phẩm'] || '').trim();
+    const titleEn = String(
+      d1Row?.title || r['Tên sản phẩm (EN hiển thị web)'] || r['Tên sản phẩm'] || '',
+    ).trim();
     const titleVi =
+      String(r['Tên sản phẩm (Gốc VN để đối chiếu)'] || '').trim() ||
       (refVar && refVar.titleViRef) ||
       (refParent && refParent.titleViRef) ||
-      String(r['Loại / khác'] || '').trim() ||
+      String(r['Loại / khác (VN)'] || r['Loại / khác'] || '').trim() ||
       titleEn;
 
     const optionEn = String(r['Phân loại (y như trên web)'] || '').trim();
     const optionVi = (refVar && refVar.optionViRef) || '';
 
-    const priceVndOriginal = Number(String(r['Giá gốc hiện tại'] || '0').replace(/[^0-9.-]/g, '')) || 0;
-    const saleVndCurrent = Number(String(r['Giá KM hiện tại'] || '0').replace(/[^0-9.-]/g, '')) || 0;
-    const newVndInput = saleVndCurrent > 0 ? saleVndCurrent : priceVndOriginal;
+    const priceVndOriginal =
+      Number(String(r['Giá gốc hiện tại (VND)'] || r['Giá gốc hiện tại'] || '0').replace(/[^0-9.-]/g, '')) || 0;
+    const saleVndCurrent =
+      Number(String(r['Giá KM hiện tại (VND)'] || r['Giá KM hiện tại'] || '0').replace(/[^0-9.-]/g, '')) || 0;
+    const existingNewVnd =
+      Number(String(exRow?.['GIÁ KM MỚI VND (NHẬP)'] || r['GIÁ KM MỚI VND (NHẬP)'] || '0').replace(/[^0-9.-]/g, '')) || 0;
+    const newVndInput = existingNewVnd > 0 ? existingNewVnd : saleVndCurrent > 0 ? saleVndCurrent : priceVndOriginal;
 
     const thickness = (refVar && refVar.thickness) || String(r['Độ dày'] || '').trim();
     const dimension = (refVar && refVar.dimension) || String(r['Số D / Fans'] || '').trim();
     const curl = (refVar && refVar.curl) || String(r['Độ cong'] || '').trim();
     const length = (refVar && refVar.length) || String(r['Chiều dài'] || '').trim();
-    const other = (refVar && refVar.other) || '';
+    const other = (refVar && refVar.other) || String(r['Loại / khác (VN)'] || '').trim();
 
     const groupAttr =
       (refVar && refVar.groupAttr) ||
@@ -234,11 +295,13 @@ async function main() {
       parentId,
       varId,
       typeLabel: String(r['Kiểu'] || 'Phân loại').trim(),
-      sku: String(r['SKU duy nhất (D1)'] || '').trim(),
-      parentSku: String(r['Parent SKU (Sapo)'] || '').trim(),
-      slug: String(r['Slug URL'] || '').trim(),
-      stockQty: Number(r['Tồn kho thực tế']) || 0,
-      imageCount: Number(r['Số ảnh R2']) || 0,
+      sku: String(d1Row?.sku || r['SKU duy nhất (D1)'] || '').trim(),
+      parentSku: String(rawVar?.parent_sku || r['Parent SKU (Sapo)'] || '').trim(),
+      slug: String(d1Row?.slug || r['Slug URL'] || '').trim(),
+      stockQty: Number(d1Row?.stock_quantity ?? r['Tồn kho thực tế'] ?? r['Tồn kho'] ?? 0) || 0,
+      imageCount: Number(r['Số ảnh R2'] || 0) || 0,
+      sapoVariantId: String(d1Row?.sapo_variant_id || rawVar?.sapo_variant_id || exRow?.['Sapo Variant ID (Khớp kho 100%)'] || r['Sapo Variant ID (Khớp kho 100%)'] || '').trim(),
+      sapoSku: String(d1Row?.sapo_sku || exRow?.['SKU gốc Sapo (Dev điền bổ sung)'] || r['SKU gốc Sapo (Dev điền bổ sung)'] || '').trim(),
       mainImg: String(r['Ảnh chính (R2)'] || '').trim(),
     };
   });
@@ -316,7 +379,7 @@ async function main() {
     ['QUY TẮC NHẬP GIÁ (CHỐNG ĐIỀN NHẦM 100%)', true, 11, 'FF22201F'],
     ['1. Mở tab "HOÀN THÀNH XONG GIÁ". CHỈ GÕ VÀO CỘT NỀN VÀNG: Cột G "GIÁ KM MỚI VND (nhập)".', true, 10, 'FFB45309'],
     ['   • Toàn bộ các cột khác đã được KHÓA (Protected) để bạn kéo giá, gõ số thoải mái mà KHÔNG BAO GIỜ bị đè nhầm công thức hay mã SKU.', false, 10, 'FF1F2937'],
-    ['   • Gõ số nguyên VND (ví dụ: 250000 hoặc 380000), không gõ dấu chấm hay chữ "đ". File đang điền sẵn giá KM VND hiện tại để bạn xem trước.', false, 10, 'FF1F2937'],
+    ['   • Gõ số nguyên VND (ví dụ: 250000 hoặc 380000), không gõ dấu chấm hay chữ "đ". Cột G đang để TRỐNG sẵn — gõ tới đâu Cột H–I–J tự nhảy giá USD tới đó để dễ theo dõi dòng nào đã chốt.', false, 10, 'FF1F2937'],
     ['2. Cột H nền xanh lá "GIÁ KM MỚI USD (tự đổi)" TỰ ĐỘNG quy đổi VND ÷ Tỷ giá (làm tròn đẹp bước $0.50, tối thiểu $1.00).', false, 10, 'FF166534'],
     ['3. Cột I nền xanh lá "GIÁ GỐC MỚI USD (tự tính)" TỰ ĐỘNG tính giá gốc cao hơn tạo hiệu ứng giảm ~40% theo ô B3 ở tab CAI_DAT.', false, 10, 'FF166534'],
     ['4. Cột J "% giảm mới" tự động hiển thị tỷ lệ % giảm giá thực tế sau khi làm tròn USD.', false, 10, 'FF1F2937'],
@@ -375,6 +438,8 @@ async function main() {
     { header: 'Slug URL', key: 'slug', width: 34 },                                     // W (23)
     { header: 'Tồn kho', key: 'stockQty', width: 10 },                                  // X (24)
     { header: 'Số ảnh R2', key: 'imageCount', width: 10 },                              // Y (25)
+    { header: 'Sapo Variant ID (Khớp kho 100%)', key: 'sapoVariantId', width: 22 },     // Z (26) -> PRE-FILLED 100%!
+    { header: 'SKU gốc Sapo (Dev điền bổ sung)', key: 'sapoSku', width: 26 },           // AA (27) -> UNLOCKED BLUE!
   ];
 
   wsMain.columns = COLUMNS;
@@ -387,6 +452,7 @@ async function main() {
     let bg = C_HEADER_DARK;
     if (c === 7) bg = C_HEADER_YELLOW;
     else if (c === 8 || c === 9 || c === 10) bg = C_HEADER_GREEN;
+    else if (c === 26 || c === 27) bg = 'FF1D4ED8';
 
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
     cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -453,18 +519,18 @@ async function main() {
     row.getCell(4).value = it.optionEn;
     row.getCell(5).value = it.priceVndOriginal;
     row.getCell(6).value = it.saleVndCurrent;
-    row.getCell(7).value = it.newVndInput; // UNLOCKED YELLOW INPUT (VND)
+    row.getCell(7).value = null; // BLANK UNLOCKED YELLOW INPUT (VND)
     row.getCell(8).value = {
-      formula: `IF(AND(ISNUMBER(G${rNum}),G${rNum}>0),MAX(CAI_DAT!$B$5,ROUND((G${rNum}/CAI_DAT!$B$4)/CAI_DAT!$B$6,0)*CAI_DAT!$B$6),0)`,
-      result: retailUsd,
+      formula: `IF(AND(ISNUMBER(G${rNum}),G${rNum}>0),MAX(CAI_DAT!$B$5,ROUND((G${rNum}/CAI_DAT!$B$4)/CAI_DAT!$B$6,0)*CAI_DAT!$B$6),"")`,
+      result: '',
     };
     row.getCell(9).value = {
-      formula: `IF(AND(ISNUMBER(H${rNum}),H${rNum}>0),MAX(H${rNum}+0.5,ROUND((H${rNum}/(1-CAI_DAT!$B$3))/CAI_DAT!$B$6,0)*CAI_DAT!$B$6),0)`,
-      result: compareUsd,
+      formula: `IF(AND(ISNUMBER(H${rNum}),H${rNum}>0),MAX(H${rNum}+0.5,ROUND((H${rNum}/(1-CAI_DAT!$B$3))/CAI_DAT!$B$6,0)*CAI_DAT!$B$6),"")`,
+      result: '',
     };
     row.getCell(10).value = {
-      formula: `IF(AND(ISNUMBER(H${rNum}),ISNUMBER(I${rNum}),I${rNum}>0),1-H${rNum}/I${rNum},0)`,
-      result: newDisc,
+      formula: `IF(AND(ISNUMBER(H${rNum}),ISNUMBER(I${rNum}),I${rNum}>0),1-H${rNum}/I${rNum},"")`,
+      result: '',
     };
     row.getCell(11).value = it.stockLabel;
     row.getCell(12).value = it.groupAttr;
@@ -481,6 +547,8 @@ async function main() {
     row.getCell(23).value = it.slug;
     row.getCell(24).value = it.stockQty;
     row.getCell(25).value = it.imageCount;
+    row.getCell(26).value = it.sapoVariantId;
+    row.getCell(27).value = it.sapoSku;
 
     // Number formats
     row.getCell(5).numFmt = '#,##0';
@@ -499,17 +567,21 @@ async function main() {
     for (let c = 1; c <= COLUMNS.length; c++) {
       const cell = row.getCell(c);
       const isInputCol = c === 7;
+      const isSapoInputCol = c === 27;
       const isAutoUsdCol = c === 8 || c === 9;
       const isAutoPctCol = c === 10;
 
       let fillArgb = baseBg;
       if (isInputCol) fillArgb = C_INPUT_FILL;
+      else if (isSapoInputCol) fillArgb = 'FFDBEAFE';
       else if (isAutoUsdCol) fillArgb = C_AUTO_GREEN;
 
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
 
       if (isInputCol) {
         cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF92400E' } };
+      } else if (isSapoInputCol) {
+        cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF1E3A8A' } };
       } else if (isAutoUsdCol) {
         cell.font = { name: 'Arial', size: 10, bold: c === 8, color: { argb: 'FF14532D' } };
       } else if (isAutoPctCol) {
@@ -522,7 +594,7 @@ async function main() {
         vertical: 'middle',
         horizontal:
           c >= 5 && c <= 9 ? 'right'
-            : c === 10 || c === 11 || (c >= 13 && c <= 16) || c === 18 || c === 19 || c === 20 || c >= 24 ? 'center'
+            : c === 10 || c === 11 || (c >= 13 && c <= 16) || c === 18 || c === 19 || c === 20 || c === 24 || c === 25 || c === 26 ? 'center'
             : 'left',
       };
 
@@ -535,8 +607,8 @@ async function main() {
         right: { style: isInputCol ? 'medium' : 'thin', color: { argb: isInputCol ? C_BORDER_GOLD : C_BORDER_LIGHT } },
       };
 
-      // ONLY Column G (GIÁ KM MỚI VND) is unlocked for user input!
-      cell.protection = { locked: !isInputCol };
+      // ONLY Column G (GIÁ KM MỚI VND) & Column AA (SKU gốc Sapo) are unlocked!
+      cell.protection = { locked: !(isInputCol || isSapoInputCol) };
     }
 
     csvOut.push([
@@ -546,10 +618,10 @@ async function main() {
       it.optionEn,
       it.priceVndOriginal,
       it.saleVndCurrent,
-      it.newVndInput,
-      retailUsd.toFixed(2),
-      compareUsd.toFixed(2),
-      `${Math.round(newDisc * 100)}%`,
+      '',
+      '',
+      '',
+      '',
       it.stockLabel,
       it.groupAttr,
       it.thickness,
@@ -565,6 +637,8 @@ async function main() {
       it.slug,
       it.stockQty,
       it.imageCount,
+      it.sapoVariantId,
+      it.sapoSku,
     ]);
   }
 

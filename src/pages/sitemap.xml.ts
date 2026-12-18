@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { resolveCommerceRepository } from '../lib/repositories';
+import { listBlogArticles } from '../lib/blog/articles';
 
 export const GET: APIRoute = async ({ url }) => {
   const origin = import.meta.env.PUBLIC_SITE_URL || url.origin;
@@ -7,7 +8,7 @@ export const GET: APIRoute = async ({ url }) => {
   const [categories, products, articles] = await Promise.all([
     repo.getCategories(),
     repo.getProducts(),
-    repo.getBlogArticles(),
+    listBlogArticles(),
   ]);
 
   const staticPaths = [

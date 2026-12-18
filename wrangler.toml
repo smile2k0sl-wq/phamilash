@@ -3,6 +3,11 @@ main = "dist/worker/bundle/entry.mjs"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+routes = [
+  { pattern = "phamilash.com", custom_domain = true },
+  { pattern = "www.phamilash.com", custom_domain = true }
+]
+
 [assets]
 directory = "dist/worker/assets"
 binding = "ASSETS"
@@ -10,6 +15,7 @@ binding = "ASSETS"
 [vars]
 DATA_SOURCE = "d1"
 SITE_NAME = "Phami Lash"
+PUBLIC_SITE_URL = "https://phamilash.com"
 
 [[d1_databases]]
 binding = "DB"
@@ -24,3 +30,6 @@ id = "14369a5b4b1c48f5a56a757907b9c3d1"
 [[r2_buckets]]
 binding = "MEDIA_BUCKET"
 bucket_name = "phamilash-media"
+
+[ai]
+binding = "AI"

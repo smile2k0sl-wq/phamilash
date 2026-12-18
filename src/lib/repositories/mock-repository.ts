@@ -13,6 +13,8 @@ import {
 import {
   DEFAULT_BRAND_THEME,
   DEFAULT_HERO_SLIDES,
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_SOCIAL_LINKS,
   type StoreSiteSettings,
 } from '../site-settings';
 import type {
@@ -88,6 +90,8 @@ export class MockRepository implements CommerceRepository {
     brand: { ...DEFAULT_BRAND_THEME },
     shippingZones: structuredClone(SHIPPING_ZONES),
     heroSlides: structuredClone(DEFAULT_HERO_SLIDES),
+    socialLinks: { ...DEFAULT_SOCIAL_LINKS },
+    homeSections: structuredClone(DEFAULT_HOME_SECTIONS),
   };
 
   async getCategories(): Promise<Category[]> {
@@ -353,6 +357,29 @@ export class MockRepository implements CommerceRepository {
         ? { ...this.settingsState.shippingZones, ...partial.shippingZones }
         : this.settingsState.shippingZones,
       heroSlides: partial.heroSlides ?? this.settingsState.heroSlides,
+      socialLinks: partial.socialLinks
+        ? {
+            ...DEFAULT_SOCIAL_LINKS,
+            ...this.settingsState.socialLinks,
+            ...partial.socialLinks,
+          }
+        : this.settingsState.socialLinks,
+      homeSections: partial.homeSections
+        ? {
+            ...DEFAULT_HOME_SECTIONS,
+            ...(this.settingsState.homeSections ?? {}),
+            ...partial.homeSections,
+            popularCollections: {
+              ...DEFAULT_HOME_SECTIONS.popularCollections,
+              ...(this.settingsState.homeSections?.popularCollections ?? {}),
+              ...(partial.homeSections.popularCollections ?? {}),
+            },
+            testimonialPortraits:
+              partial.homeSections.testimonialPortraits ??
+              this.settingsState.homeSections?.testimonialPortraits ??
+              [...DEFAULT_HOME_SECTIONS.testimonialPortraits],
+          }
+        : this.settingsState.homeSections,
     };
     return structuredClone(this.settingsState);
   }
@@ -379,6 +406,7 @@ export class MockRepository implements CommerceRepository {
         badges: input.badges ?? existing.badges,
         status: input.status,
         isFeatured: input.isFeatured ?? existing.isFeatured,
+        seoMeta: input.seoMeta ?? existing.seoMeta,
         updatedAt: now,
       };
       this.productsState[idx] = updated;
@@ -406,7 +434,10 @@ export class MockRepository implements CommerceRepository {
       isFeatured: input.isFeatured ?? false,
       isBestSeller: input.isBestSeller ?? false,
       salesRank: input.salesRank ?? 50,
-      seoMeta: { title: input.title, description: input.description ?? '' },
+      seoMeta: input.seoMeta ?? {
+        title: input.title,
+        description: input.description ?? '',
+      },
       createdAt: now,
       updatedAt: now,
       variants: [],
@@ -423,6 +454,7 @@ export class MockRepository implements CommerceRepository {
 
   async upsertVariant(input: VariantUpsertInput): Promise<ProductVariant> {
     const prod = this.productsState.find((p) => p.id === input.productId);
+    const prior = prod?.variants.find((v) => v.id === input.id);
     const variant: ProductVariant = {
       id: input.id ?? `${input.productId}-v-${Date.now()}`,
       productId: input.productId,
@@ -439,6 +471,14 @@ export class MockRepository implements CommerceRepository {
       weightGrams: input.weightGrams ?? 45,
       imageUrl: input.imageUrl ?? null,
       isActive: input.isActive ?? true,
+      sapoVariantId:
+        input.sapoVariantId !== undefined
+          ? input.sapoVariantId?.trim() || null
+          : (prior?.sapoVariantId ?? null),
+      sapoSku:
+        input.sapoSku !== undefined
+          ? input.sapoSku?.trim() || null
+          : (prior?.sapoSku ?? null),
     };
     if (prod) {
       const idx = prod.variants.findIndex((v) => v.id === variant.id);

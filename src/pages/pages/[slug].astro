@@ -1,6 +1,9 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { LEGAL_ENTITY } from '../../lib/data/legal';
+import { resolveCommerceRepository } from '../../lib/repositories';
+import type { ShippingZoneConfig, ShippingZoneId } from '../../lib/types';
+import { SHIPPING_ZONES } from '../../lib/utils/currency';
 
 interface PolicyDoc {
   slug: string;
@@ -8,6 +11,35 @@ interface PolicyDoc {
   updated: string;
   sections: Array<{ heading: string; body: string }>;
 }
+
+const { repo } = await resolveCommerceRepository();
+const settings = await repo.getSiteSettings();
+const liveZones: Record<ShippingZoneId, ShippingZoneConfig> = {
+  ...SHIPPING_ZONES,
+  ...(settings?.shippingZones ?? {}),
+};
+
+function formatUsdAmount(cents: number): string {
+  const dollars = cents / 100;
+  return Number.isInteger(dollars) ? `$${dollars} USD` : `$${dollars.toFixed(2)} USD`;
+}
+
+const ZONE_ORDER: ShippingZoneId[] = [
+  'north_america',
+  'australia',
+  'europe',
+  'international',
+];
+const orderedShippingZones: ShippingZoneConfig[] = ZONE_ORDER.map(
+  (id) => liveZones[id],
+);
+
+const dynamicThresholdsSummary = orderedShippingZones
+  .map(
+    (z) =>
+      `${z.name}: Free standard tracked air shipping on orders ${formatUsdAmount(z.freeShippingThresholdUsdCents)}+ (Standard ${formatUsdAmount(z.standardRateUsdCents)} · Express ${formatUsdAmount(z.expressRateUsdCents)} · ${z.estimatedDays})`,
+  )
+  .join('. ');
 
 const ENTITY_BLOCK = `Operated by ${LEGAL_ENTITY.legalNameEn}. Business Tax ID / Household Business Code: ${LEGAL_ENTITY.taxId} · Registration Certificate No.: ${LEGAL_ENTITY.registrationNumber}, issued on ${LEGAL_ENTITY.issueDate} by the ${LEGAL_ENTITY.issuingAuthority}. Registered Address: ${LEGAL_ENTITY.addressEn}. Support Hotline / WhatsApp: ${LEGAL_ENTITY.hotlineInternational} · Email: ${LEGAL_ENTITY.supportEmail}.`;
 
@@ -18,23 +50,27 @@ const POLICIES: Record<string, PolicyDoc> = {
     updated: 'December 2026',
     sections: [
       {
-        heading: '1. Dispatch & Fulfillment Origin',
-        body: `All in-stock lash trays, premade volume fans, and precision tweezers are quality-inspected and dispatched directly from our studio fulfillment hub in Ho Chi Minh City, Vietnam (${LEGAL_ENTITY.addressEn}) within 1–2 business days (Monday through Friday). Tracking numbers are emailed automatically upon carrier scan.`,
+        heading: '1. Direct Dispatch From Ho Chi Minh City, Vietnam',
+        body: `Every lash tray, heat-bonded premade volume fan box, and precision tweezer is hand-inspected and dispatched directly from our Go Vap Studio fulfillment hub in Ho Chi Minh City, Vietnam (${LEGAL_ENTITY.addressEn}) within 1–2 business days (Monday through Friday). International carrier tracking numbers are emailed automatically upon scan.`,
       },
       {
-        heading: '2. Regional Free Shipping Thresholds (USD)',
-        body: 'North America (US & Canada): Free standard tracked air shipping on orders $150+ USD (5–8 business days). Australia & New Zealand: Free on orders $165+ USD (5–9 business days). UK & Europe: Free on orders $175+ USD (6–10 business days). Rest of World: Free on orders $200+ USD (7–12 business days). Priority DHL / FedEx Express (3–5 business days) is available at checkout for all regions.',
+        heading: '2. FREE ($0.00) Vietnam & HCMC Showroom Pickup',
+        body: `Local lash artists and overseas Vietnamese visitors in Ho Chi Minh City can select Showroom Pickup at checkout for FREE ($0.00) same-day collection at our Go Vap Studio (${LEGAL_ENTITY.addressEn}). Simply bring your digital Order Confirmation QR code or Order Number during studio hours (Monday–Saturday, 9:00 AM – 6:00 PM ICT).`,
       },
       {
-        heading: '3. Parcel Inspection Policy (Upon Delivery)',
+        heading: '3. Live Regional Free Shipping Thresholds & Delivery Speeds (USD)',
+        body: `${dynamicThresholdsSummary}. All thresholds and shipping rates are live-managed in USD and applied automatically at checkout based on your delivery destination. Priority DHL / FedEx Express (3–5 business days worldwide) is available for urgent salon restocks.`,
+      },
+      {
+        heading: '4. Parcel Inspection Policy (Upon Delivery)',
         body: 'Buyers are encouraged to inspect the outer parcel seal and record a brief unboxing video upon delivery. Please verify SKU labels (Dimension, Curl, Length, Thickness) before breaking the hygiene seal on individual lash trays. If the outer package arrives crushed or items are missing/incorrect, report within 7 days for immediate free replacement.',
       },
       {
-        heading: '4. Customs, Import Duties & International Taxes',
-        body: 'International shipments may be subject to local import duties, GST, or VAT according to destination country customs regulations. Unless expressly marked DDP at checkout, import duties and customs clearance fees remain the buyer’s responsibility.',
+        heading: '5. Customs, Import Duties & International Taxes',
+        body: 'International shipments dispatched from Vietnam may be subject to local import duties, GST, or VAT according to destination country customs regulations. Unless expressly marked DDP at checkout, import duties and customs clearance fees remain the buyer’s responsibility.',
       },
       {
-        heading: '5. Merchant Information',
+        heading: '6. Merchant Information',
         body: ENTITY_BLOCK,
       },
     ],
@@ -129,6 +165,7 @@ if (!policy) {
   return new Response('Page not found', { status: 404 });
 }
 const policyList = Object.values(POLICIES);
+const isShippingPolicy = policy.slug === 'shipping-policy';
 ---
 
 <BaseLayout title={`${policy.title} | ${LEGAL_ENTITY.brandName}`}>
@@ -141,18 +178,127 @@ const policyList = Object.values(POLICIES);
     </h1>
   </section>
 
-  <!-- Full-Width 12-Column Policy Hub -->
+  <!-- Full-Width 12-Column Policy Hub (8-Col Content + 4-Col Sticky Studio Help & Legal Summary) -->
   <div class="w-full px-4 py-12 sm:px-6 lg:px-10 lg:py-16 xl:px-12">
     <div class="grid gap-8 lg:grid-cols-12">
-      <!-- Left Sticky Policy Switcher + Verified Legal Entity Card -->
-      <aside class="space-y-5 lg:col-span-4 xl:col-span-3">
+      <!-- Main Policy Document (8 Columns) -->
+      <article class="space-y-6 rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)] sm:p-10 lg:col-span-8">
+        {isShippingPolicy && (
+          <div class="space-y-5 border-b border-[var(--color-border)] pb-8">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="rounded-2xl border border-[#EFE0E5] bg-[#FCF8F9] p-4">
+                <p class="text-[10px] font-semibold tracking-[0.16em] text-[var(--color-brand-rose)] uppercase">
+                  DIRECT STUDIO DISPATCH
+                </p>
+                <p class="mt-1.5 text-sm font-semibold text-[var(--color-ink)]">
+                  Ho Chi Minh City, Vietnam (Go Vap Hub)
+                </p>
+                <p class="mt-1 text-xs leading-relaxed text-[var(--color-muted)]">
+                  All orders are hand-inspected and packed at our Go Vap studio within 1–2 business days with tracked air delivery worldwide.
+                </p>
+              </div>
+              <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <p class="text-[10px] font-semibold tracking-[0.16em] text-emerald-700 uppercase">
+                  FREE SAME-DAY STUDIO PICKUP ($0.00)
+                </p>
+                <p class="mt-1.5 text-sm font-semibold text-[var(--color-ink)]">
+                  497/4 Pham Van Chieu, Go Vap, HCMC
+                </p>
+                <p class="mt-1 text-xs leading-relaxed text-[#3F4A46]">
+                  Complimentary $0.00 pickup for local Vietnam lash artists and overseas Vietnamese visitors. Present your QR receipt on arrival.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 class="text-sm font-semibold tracking-[0.1em] text-[var(--color-ink)] uppercase">
+                  Live International Shipping Rates &amp; Free Thresholds (USD)
+                </h2>
+                <span class="text-[11px] text-[var(--color-muted)]">
+                  Synced live from store settings · Charged in USD
+                </span>
+              </div>
+
+              <div class="mt-3 overflow-x-auto rounded-2xl border border-[var(--color-border)]">
+                <table class="w-full min-w-[600px] border-collapse text-left text-xs">
+                  <thead class="bg-[var(--color-canvas-blush)] text-[11px] font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase">
+                    <tr>
+                      <th class="px-4 py-3">Destination Region</th>
+                      <th class="px-4 py-3">Free Shipping</th>
+                      <th class="px-4 py-3">Standard Air</th>
+                      <th class="px-4 py-3">Express (DHL / FedEx)</th>
+                      <th class="px-4 py-3">Est. Delivery From Vietnam</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[var(--color-border)] bg-white">
+                    <tr class="bg-emerald-50/40">
+                      <td class="px-4 py-3 font-semibold text-[var(--color-ink)]">
+                        Vietnam &amp; HCMC Showroom Pickup
+                        <span class="block text-[11px] font-normal text-[var(--color-muted)]">
+                          497/4 Pham Van Chieu, Go Vap, HCMC
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 font-semibold text-emerald-700">
+                        FREE ($0.00)
+                      </td>
+                      <td class="px-4 py-3 font-semibold text-emerald-700">
+                        $0.00
+                      </td>
+                      <td class="px-4 py-3 text-[var(--color-muted)]">
+                        Same-Day Studio Pickup
+                      </td>
+                      <td class="px-4 py-3 text-[var(--color-ink)]">
+                        Same day (Mon–Sat)
+                      </td>
+                    </tr>
+                    {orderedShippingZones.map((zone) => (
+                      <tr>
+                        <td class="px-4 py-3 font-semibold text-[var(--color-ink)]">
+                          {zone.name}
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-[var(--color-brand-rose)]">
+                          {formatUsdAmount(zone.freeShippingThresholdUsdCents)}+
+                        </td>
+                        <td class="px-4 py-3 text-[var(--color-ink)]">
+                          {formatUsdAmount(zone.standardRateUsdCents)}
+                        </td>
+                        <td class="px-4 py-3 text-[var(--color-ink)]">
+                          {formatUsdAmount(zone.expressRateUsdCents)}
+                        </td>
+                        <td class="px-4 py-3 text-[var(--color-muted)]">
+                          {zone.estimatedDays}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {policy.sections.map((sec) => (
+          <section class="border-b border-[var(--color-border)] pb-6 last:border-b-0 last:pb-0">
+            <h2 class="text-base font-semibold tracking-[0.06em] text-[var(--color-ink)] uppercase">
+              {sec.heading}
+            </h2>
+            <p class="mt-2.5 text-sm font-light leading-relaxed text-[var(--color-muted)]">
+              {sec.body}
+            </p>
+          </section>
+        ))}
+      </article>
+
+      <!-- Right Sticky Studio Help, Policy Switcher & Legal Summary Card (4 Columns) -->
+      <aside class="space-y-5 lg:col-span-4">
         <div class="sticky top-32 space-y-5">
           <nav
             aria-label="Policy navigation"
             class="rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-[var(--shadow-sm)]"
           >
             <div class="px-2 pb-2 text-[11px] font-semibold tracking-[0.14em] text-[var(--color-muted)] uppercase">
-              ALL POLICIES
+              ALL STORE POLICIES
             </div>
             <ul class="space-y-1">
               {policyList.map((item) => (
@@ -171,6 +317,29 @@ const policyList = Object.values(POLICIES);
               ))}
             </ul>
           </nav>
+
+          <div class="rounded-2xl border border-[var(--color-border)] bg-white p-5 text-xs leading-relaxed shadow-[var(--shadow-sm)]">
+            <div class="font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase">
+              STUDIO SUPPORT &amp; TRACKING
+            </div>
+            <p class="mt-2 text-[var(--color-muted)]">
+              Need a custom wholesale freight quote, urgent salon restock, or live parcel status? Our Ho Chi Minh City studio desk responds within 24 hours.
+            </p>
+            <div class="mt-4 flex flex-wrap gap-2">
+              <a
+                href="/pages/track-order"
+                class="inline-flex h-10 items-center justify-center rounded-full bg-[var(--color-ink)] px-4 text-[11px] font-semibold tracking-[0.12em] whitespace-nowrap text-white uppercase transition hover:bg-[var(--color-brand-rose)]"
+              >
+                Track Order
+              </a>
+              <a
+                href="/pages/questions"
+                class="inline-flex h-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-white px-4 text-[11px] font-semibold tracking-[0.12em] whitespace-nowrap text-[var(--color-ink)] uppercase transition hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
+              >
+                Contact Studio
+              </a>
+            </div>
+          </div>
 
           <div class="rounded-2xl border border-[var(--color-border)] bg-[var(--color-canvas-blush)] p-5 text-xs leading-relaxed">
             <div class="font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase">
@@ -195,20 +364,6 @@ const policyList = Object.values(POLICIES);
           </div>
         </div>
       </aside>
-
-      <!-- Main Policy Document -->
-      <article class="space-y-6 rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)] sm:p-10 lg:col-span-8 xl:col-span-9">
-        {policy.sections.map((sec) => (
-          <section class="border-b border-[var(--color-border)] pb-6 last:border-b-0 last:pb-0">
-            <h2 class="text-base font-semibold tracking-[0.06em] text-[var(--color-ink)] uppercase">
-              {sec.heading}
-            </h2>
-            <p class="mt-2.5 text-sm font-light leading-relaxed text-[var(--color-muted)]">
-              {sec.body}
-            </p>
-          </section>
-        ))}
-      </article>
     </div>
   </div>
 </BaseLayout>

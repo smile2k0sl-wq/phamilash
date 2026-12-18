@@ -10,6 +10,7 @@ import type {
   Product,
   ProductVariant,
   Review,
+  SeoMeta,
   SiblingProductLink,
 } from '../types';
 
@@ -80,6 +81,7 @@ export interface ProductUpsertInput {
   isFeatured?: boolean;
   isBestSeller?: boolean;
   salesRank?: number;
+  seoMeta?: SeoMeta;
 }
 
 export interface VariantUpsertInput {
@@ -98,6 +100,8 @@ export interface VariantUpsertInput {
   weightGrams?: number;
   imageUrl?: string | null;
   isActive?: boolean;
+  sapoVariantId?: string | null;
+  sapoSku?: string | null;
 }
 
 export interface CreateOrderInput {

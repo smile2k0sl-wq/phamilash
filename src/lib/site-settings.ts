@@ -23,11 +23,57 @@ export interface BrandThemeSetting {
   borderRadiusPx: number;
 }
 
+export interface SocialLinksSetting {
+  facebook: string;
+  instagram: string;
+  tiktok: string;
+  pinterest: string;
+  youtube: string;
+  whatsapp: string;
+}
+
+export const DEFAULT_SOCIAL_LINKS: SocialLinksSetting = {
+  facebook: 'https://facebook.com/tawalashes',
+  instagram: '',
+  tiktok: 'https://www.tiktok.com/@dungcunoimisaigon',
+  pinterest: '',
+  youtube: '',
+  whatsapp: '',
+};
+
+export interface HomeSectionImagesSetting {
+  wholesaleBannerUrl: string;
+  newArrivalBannerUrl: string;
+  ourStoryImageUrl: string;
+  popularCollections: {
+    premadeFansUrl: string;
+    tweezersUrl: string;
+    classicUrl: string;
+    kitsUrl: string;
+  };
+  testimonialPortraits: string[];
+}
+
+export const DEFAULT_HOME_SECTIONS: HomeSectionImagesSetting = {
+  wholesaleBannerUrl: '',
+  newArrivalBannerUrl: '',
+  ourStoryImageUrl: '',
+  popularCollections: {
+    premadeFansUrl: '',
+    tweezersUrl: '',
+    classicUrl: '',
+    kitsUrl: '',
+  },
+  testimonialPortraits: ['', '', '', ''],
+};
+
 export interface StoreSiteSettings {
   featureFlags: FeatureFlags;
   brand: BrandThemeSetting;
   shippingZones: Record<ShippingZoneId, ShippingZoneConfig>;
   heroSlides: HeroSlideSetting[];
+  socialLinks?: SocialLinksSetting;
+  homeSections?: HomeSectionImagesSetting;
 }
 
 export const DEFAULT_BRAND_THEME: BrandThemeSetting = {

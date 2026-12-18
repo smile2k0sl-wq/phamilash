@@ -53,6 +53,36 @@ export interface ProductVariant {
   weightGrams: number;
   imageUrl: string | null;
   isActive: boolean;
+  sapoVariantId?: string | null;
+  sapoSku?: string | null;
+}
+
+export interface BlogFaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface BlogArticleRecord {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  author: string;
+  coverImageUrl: string;
+  bodyMarkdown: string;
+  keyTakeaways: string[];
+  faq: BlogFaqItem[];
+  relatedProductSlugs: string[];
+  focusKeyword: string;
+  seoTitle: string;
+  seoDescription: string;
+  readTimeMinutes: number;
+  status: 'published' | 'draft';
+  publishedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  source?: 'd1' | 'seed';
 }
 
 export interface SiblingProductLink {

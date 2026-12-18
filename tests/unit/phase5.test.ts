@@ -11,6 +11,18 @@ import {
   exportD1BackupSnapshot,
   getMaintenanceHealth,
 } from '../../src/lib/maintenance/cleanup';
+import {
+  createAdminSessionToken,
+  parseCookieHeader,
+  verifyAdminPasscode,
+  verifyAdminSessionToken,
+} from '../../src/lib/security/admin-auth';
+import { calculateLashCashSummary } from '../../src/lib/utils/loyalty';
+import { renderBlogMarkdownToHtml } from '../../src/lib/blog/articles';
+import { buildFaqPageJsonLd } from '../../src/lib/seo/jsonld';
+import { isExportSafeSapoProduct } from '../../src/lib/sapo/catalog-sync';
+import { buildTrackOrderUrl, generateQrSvgMarkup } from '../../src/lib/utils/qr';
+import { generateProductSeoCopy } from '../../src/lib/ai/studio-assistant';
 
 describe('Phase 5 Security — Turnstile & Honeypot', () => {
   it('triggers honeypot when hidden website field is filled by bots', () => {
@@ -74,11 +86,21 @@ describe('Phase 5 Sapo Adapter', () => {
     ],
   };
 
-  it('builds structured Sapo order payload preserving SKU and USD pricing', () => {
-    const body = buildSapoOrderBody(sampleOrder);
+  it('builds structured Sapo order payload preserving SKU, numeric variant_id, and sapoSku priority', () => {
+    const body = buildSapoOrderBody({
+      ...sampleOrder,
+      lines: [
+        {
+          ...sampleOrder.lines[0],
+          sapoVariantId: '235154650',
+          sapoSku: 'PVN-4D-C-10MM',
+        },
+      ],
+    });
     expect(body.order.source_name).toBe('phami-lash-global');
     expect(body.order.financial_status).toBe('paid');
-    expect(body.order.line_items[0].sku).toBe('PMX-9056-4D-C-005-10MM');
+    expect(body.order.line_items[0].sku).toBe('PVN-4D-C-10MM');
+    expect((body.order.line_items[0] as { variant_id?: number }).variant_id).toBe(235154650);
     expect(body.order.line_items[0].price).toBe('4.00');
   });
 
@@ -133,5 +155,71 @@ describe('Phase 6 System Health, Go-Live Readiness & D1 Backup', () => {
         'site_settings',
       ]),
     );
+  });
+
+  it('verifies admin passcode and HMAC-SHA256 session cookies safely', async () => {
+    const passcode = 'PhamiLash-Secret-2026!';
+    expect(await verifyAdminPasscode(passcode, passcode)).toBe(true);
+    expect(await verifyAdminPasscode('wrong-pass', passcode)).toBe(false);
+
+    const token = await createAdminSessionToken(passcode, 60_000);
+    expect(await verifyAdminSessionToken(token, passcode)).toBe(true);
+    expect(await verifyAdminSessionToken(token, 'other-passcode')).toBe(false);
+    expect(await verifyAdminSessionToken(`${Date.now() - 1000}.deadbeef`, passcode)).toBe(false);
+
+    expect(
+      parseCookieHeader(`foo=1; __phamilash_admin_session=${token}; bar=2`, '__phamilash_admin_session'),
+    ).toBe(token);
+  });
+
+  it('computes Lash Cash loyalty points and salon tiers from paid orders only', () => {
+    const summary = calculateLashCashSummary([
+      { paymentStatus: 'paid', totalCents: 12500 }, // $125 -> 1,250 pts
+      { paymentStatus: 'pending', totalCents: 99900 }, // ignored
+      { paymentStatus: 'refunded', totalCents: 5000 }, // ignored
+    ]);
+    expect(summary.paidOrderCount).toBe(1);
+    expect(summary.points).toBe(1250);
+    expect(summary.tier).toBe('Pro Artist');
+    expect(summary.nextTier).toBe('Master Salon VIP');
+    expect(summary.redeemableUsdCents).toBe(1200);
+  });
+
+  it('renders blog Markdown safely and builds valid FAQPage JSON-LD for GEO', () => {
+    const html = renderBlogMarkdownToHtml('## Lash Mapping\n\nUse **0.05mm** fans <script>alert(1)</script>');
+    expect(html).toContain('<h2>Lash Mapping</h2>');
+    expect(html).toContain('<strong>0.05mm</strong>');
+    expect(html).not.toContain('<script>');
+
+    const faqSchema = buildFaqPageJsonLd([
+      { question: 'Do premade fans damage lashes?', answer: 'No, when matched to natural lash weight.' },
+    ]) as { '@type'?: string; mainEntity?: unknown[] } | null;
+    expect(faqSchema?.['@type']).toBe('FAQPage');
+    expect(faqSchema?.mainEntity).toHaveLength(1);
+  });
+
+  it('filters Sapo incoming products with export-safe allowlist/denylist rules', () => {
+    expect(isExportSafeSapoProduct('Mi fan Volume 6D 0.05mm cong D').safe).toBe(true);
+    expect(isExportSafeSapoProduct('Nhíp gắp mi Volume mũi L').safe).toBe(true);
+    expect(isExportSafeSapoProduct('Keo nối mi siêu bền 5ml').safe).toBe(false);
+    expect(isExportSafeSapoProduct('Đèn UV nối mi dùng pin sạc').safe).toBe(false);
+  });
+
+  it('generates real scannable SVG QR markup pointing to track-order URL', async () => {
+    const url = buildTrackOrderUrl('https://phamilash.com', 'PHM-2026-3996', 'artist@example.com');
+    expect(url).toBe('https://phamilash.com/pages/track-order?order=PHM-2026-3996&email=artist%40example.com');
+    const svg = await generateQrSvgMarkup(url);
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('</svg>');
+  });
+
+  it('generates structured English SEO/GEO product copy via AI studio assistant', async () => {
+    const res = await generateProductSeoCopy({
+      title: 'Mi fan 6D 0.05mm cong D',
+      categoryName: 'Premade Volume Fans',
+    });
+    expect(res.title.length).toBeGreaterThan(5);
+    expect(res.seoTitle.length).toBeGreaterThan(10);
+    expect(res.seoDescription.length).toBeGreaterThan(20);
   });
 });

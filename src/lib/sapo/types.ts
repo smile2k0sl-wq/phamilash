@@ -10,6 +10,8 @@ export interface SapoOrderLinePayload {
   variantTitle: string;
   quantity: number;
   unitPriceUsd: number;
+  sapoVariantId?: string | null;
+  sapoSku?: string | null;
 }
 
 export interface SapoOrderPushPayload {
@@ -33,4 +35,5 @@ export interface SapoSyncResult {
 export interface SapoInventoryItem {
   sku: string;
   available: number;
+  sapoVariantId?: string;
 }

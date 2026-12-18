@@ -73,12 +73,48 @@ export const productVariants = sqliteTable(
     weightGrams: integer('weight_grams').notNull().default(45),
     imageUrl: text('image_url'),
     isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    sapoVariantId: text('sapo_variant_id'),
+    sapoSku: text('sapo_sku'),
   },
   (table) => [
     index('idx_variants_product').on(table.productId),
     index('idx_variants_sku').on(table.sku),
+    index('idx_variants_sapo_variant_id').on(table.sapoVariantId),
   ],
 );
+
+export const blogArticles = sqliteTable(
+  'blog_articles',
+  {
+    id: text('id').primaryKey(),
+    slug: text('slug').notNull().unique(),
+    title: text('title').notNull(),
+    excerpt: text('excerpt').notNull().default(''),
+    category: text('category').notNull().default('Lash Education'),
+    author: text('author').notNull().default('Phami Lash Education Team'),
+    coverImageUrl: text('cover_image_url').notNull().default(''),
+    bodyMarkdown: text('body_markdown').notNull().default(''),
+    keyTakeawaysJson: text('key_takeaways_json').notNull().default('[]'),
+    faqJson: text('faq_json').notNull().default('[]'),
+    relatedProductSlugsJson: text('related_product_slugs_json').notNull().default('[]'),
+    focusKeyword: text('focus_keyword').notNull().default(''),
+    seoTitle: text('seo_title').notNull().default(''),
+    seoDescription: text('seo_description').notNull().default(''),
+    readTimeMinutes: integer('read_time_minutes').notNull().default(5),
+    status: text('status', { enum: ['published', 'draft'] })
+      .notNull()
+      .default('published'),
+    publishedAt: text('published_at').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('idx_blog_articles_status').on(table.status),
+    index('idx_blog_articles_published').on(table.publishedAt),
+  ],
+);
+
+export type BlogArticleRow = typeof blogArticles.$inferSelect;
 
 export const reviews = sqliteTable(
   'reviews',

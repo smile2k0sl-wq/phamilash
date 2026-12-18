@@ -4,14 +4,13 @@ import { Mascot } from 'page-mascot';
 import {
   Bell,
   CheckCircle2,
-  CreditCard,
   Gift,
   MapPin,
   MessageCircle,
-  Phone,
   Sparkles,
   X,
 } from 'lucide-react';
+import { OfficialPaymentIcon, WhatsAppIcon, ZaloIcon } from '../icons/BrandIcons';
 import type { FeatureFlags } from '../../lib/feature-flags';
 import { LEGAL_ENTITY } from '../../lib/data/legal';
 import { storefrontStore, useStorefront } from '../../lib/store/storefront-store';
@@ -221,9 +220,10 @@ export default function GlobalModals({ flags }: Props) {
               className="animate-modal-in fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-border)] bg-white p-6 text-[var(--color-ink)] shadow-[var(--shadow-lg)] focus:outline-none"
             >
               <div className="flex items-start justify-between">
-                <Dialog.Title className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase">
-                  <CreditCard className="h-4 w-4" />
-                  Buy Now, Pay Later (0% APR)
+                <Dialog.Title className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase">
+                  <OfficialPaymentIcon id="paypal" className="h-5 w-8" />
+                  <OfficialPaymentIcon id="sezzle" className="h-5 w-8" />
+                  <span>Buy Now, Pay Later (0% APR)</span>
                 </Dialog.Title>
                 <Dialog.Close aria-label="Close BNPL info" className="p-1 hover:opacity-70">
                   <X className="h-4 w-4" />
@@ -320,20 +320,22 @@ export default function GlobalModals({ flags }: Props) {
                     </a>
                     <div className="grid grid-cols-2 gap-2">
                       <a
-                        href={`tel:${LEGAL_ENTITY.hotlineTel}`}
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white px-3 text-[11px] font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
+                        href={`https://wa.me/${LEGAL_ENTITY.hotlineTel.replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white px-3 text-[11px] font-semibold text-[var(--color-ink)] transition hover:border-[#25D366] hover:text-[#128C7E]"
                       >
-                        <Phone className="h-3.5 w-3.5" />
-                        Call / WhatsApp
+                        <WhatsAppIcon className="h-4 w-4 text-[#25D366]" />
+                        WhatsApp
                       </a>
                       <a
                         href="https://zalo.me/0378702898"
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white px-3 text-[11px] font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white px-3 text-[11px] font-semibold text-[var(--color-ink)] transition hover:border-[#0068FF] hover:text-[#0068FF]"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        Message via Zalo
+                        <ZaloIcon className="h-4 w-4" />
+                        Zalo
                       </a>
                     </div>
                   </div>

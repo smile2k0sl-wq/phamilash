@@ -1,7 +1,11 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
+import { OfficialPaymentIcon } from '../icons/BrandIcons';
+import type { EmailDispatchResult } from '../../lib/payments/email';
+import type { AdminOrder } from '../../lib/repositories/types';
 import type { ServerCartCalculation } from '../../lib/utils/cart-pricing';
 import { COUNTRY_MARKETS, formatMoneyFromUsdCents } from '../../lib/utils/currency';
+import OrderThankYouReceipt from '../storefront/OrderThankYouReceipt';
 import QuantityInput from '../storefront/QuantityInput';
 import { storefrontStore, useStorefront } from '../../lib/store/storefront-store';
 
@@ -33,6 +37,9 @@ export default function MockCheckoutClient() {
   const [countryIso2, setCountryIso2] = useState(market.iso2);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [completedOrder, setCompletedOrder] = useState<AdminOrder | null>(null);
+  const [completedEmailInfo, setCompletedEmailInfo] =
+    useState<EmailDispatchResult | null>(null);
 
   useEffect(() => {
     setCountryIso2(market.iso2);
@@ -61,6 +68,15 @@ export default function MockCheckoutClient() {
       })
       .catch(() => {});
   }, [items, couponCode, countryIso2]);
+
+  if (completedOrder) {
+    return (
+      <OrderThankYouReceipt
+        order={completedOrder}
+        emailInfo={completedEmailInfo}
+      />
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -115,10 +131,17 @@ export default function MockCheckoutClient() {
       const json = (await res.json()) as {
         ok?: boolean;
         redirectUrl?: string;
+        order?: AdminOrder;
+        email?: EmailDispatchResult | null;
         error?: string;
       };
       if (res.ok && json.ok && json.redirectUrl) {
         window.location.href = json.redirectUrl;
+      } else if (res.ok && json.ok && json.order) {
+        setCompletedOrder(json.order);
+        setCompletedEmailInfo(json.email ?? null);
+        storefrontStore.clearCart();
+        setSubmitting(false);
       } else {
         setCheckoutError(json.error ?? 'Unable to initiate checkout.');
         setSubmitting(false);
@@ -349,22 +372,29 @@ export default function MockCheckoutClient() {
                 type="button"
                 data-testid="checkout-provider-paypal"
                 onClick={() => setPaymentMethod('paypal')}
-                className={`border p-4 text-left text-xs transition ${
+                className={`rounded-xl border p-4 text-left text-xs transition ${
                   paymentMethod === 'paypal'
-                    ? 'border-[var(--color-ink)] bg-[var(--color-surface-alt)] font-semibold'
-                    : 'border-[var(--color-border-strong)] bg-white'
+                    ? 'border-[var(--color-brand-rose)] bg-[var(--color-surface-alt)] font-semibold ring-1 ring-[var(--color-brand-rose)]/30'
+                    : 'border-[var(--color-border-strong)] bg-white hover:border-[var(--color-ink)]'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="uppercase">PayPal Checkout / Pay in 4</span>
-                  <span className="text-[10px] font-mono text-[var(--color-muted)] uppercase">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 uppercase">
+                    <OfficialPaymentIcon id="paypal" className="h-5 w-8" />
+                    <span>PayPal / Pay in 4</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] uppercase">
                     {paymentConfig?.paypal.configured
                       ? paymentConfig.paypal.mode
                       : 'sandbox sim'}
                   </span>
                 </div>
-                <div className="mt-1 font-light text-[var(--color-muted)]">
-                  Hosted PayPal Orders v2 checkout (USD)
+                <div className="mt-2 flex items-center gap-1.5">
+                  <OfficialPaymentIcon id="paypal" className="h-4 w-7" />
+                  <OfficialPaymentIcon id="sezzle" className="h-4 w-7" />
+                  <span className="ml-1 font-light text-[var(--color-muted)]">
+                    Hosted PayPal checkout (USD)
+                  </span>
                 </div>
               </button>
 
@@ -372,22 +402,29 @@ export default function MockCheckoutClient() {
                 type="button"
                 data-testid="checkout-provider-stripe"
                 onClick={() => setPaymentMethod('stripe')}
-                className={`border p-4 text-left text-xs transition ${
+                className={`rounded-xl border p-4 text-left text-xs transition ${
                   paymentMethod === 'stripe'
-                    ? 'border-[var(--color-ink)] bg-[var(--color-surface-alt)] font-semibold'
-                    : 'border-[var(--color-border-strong)] bg-white'
+                    ? 'border-[var(--color-brand-rose)] bg-[var(--color-surface-alt)] font-semibold ring-1 ring-[var(--color-brand-rose)]/30'
+                    : 'border-[var(--color-border-strong)] bg-white hover:border-[var(--color-ink)]'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="uppercase">Stripe Checkout (Cards)</span>
-                  <span className="text-[10px] font-mono text-[var(--color-muted)] uppercase">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 uppercase">
+                    <OfficialPaymentIcon id="visa" className="h-5 w-8" />
+                    <span>Stripe (Cards &amp; Wallets)</span>
+                  </span>
+                  <span className="shrink-0 font-mono text-[10px] text-[var(--color-muted)] uppercase">
                     {paymentConfig?.stripe.configured
                       ? paymentConfig.stripe.mode
                       : 'sandbox sim'}
                   </span>
                 </div>
-                <div className="mt-1 font-light text-[var(--color-muted)]">
-                  Visa, Mastercard, Amex, Apple Pay, Google Pay (USD)
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <OfficialPaymentIcon id="visa" className="h-4 w-7" />
+                  <OfficialPaymentIcon id="master" className="h-4 w-7" />
+                  <OfficialPaymentIcon id="american_express" className="h-4 w-7" />
+                  <OfficialPaymentIcon id="apple_pay" className="h-4 w-7" />
+                  <OfficialPaymentIcon id="google_pay" className="h-4 w-7" />
                 </div>
               </button>
             </div>

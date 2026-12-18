@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Copy,
   Database,
   Download,
+  FileSpreadsheet,
+  Link2,
+  LogOut,
   RefreshCw,
+  Upload,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -13,6 +18,14 @@ import type {
   MaintenanceCleanupResult,
   MaintenanceHealthReport,
 } from '../../lib/maintenance/cleanup';
+
+interface CsvImportResult {
+  ok?: boolean;
+  updated?: number;
+  skipped?: number;
+  errors?: Array<string | { row?: number; line?: number; message?: string; error?: string }>;
+  error?: string;
+}
 
 interface AdminSystemTabProps {
   onToast: (message: string) => void;
@@ -23,6 +36,44 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
   const [loading, setLoading] = useState(true);
   const [cleaning, setCleaning] = useState(false);
   const [lastCleanup, setLastCleanup] = useState<MaintenanceCleanupResult | null>(null);
+  const [csvBusy, setCsvBusy] = useState(false);
+  const [csvResult, setCsvResult] = useState<CsvImportResult | null>(null);
+
+  const handleCsvUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setCsvBusy(true);
+    setCsvResult(null);
+    try {
+      const csvText = await file.text();
+      const res = await fetch('/api/admin/pricing-csv', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csvText }),
+      });
+      const json = (await res.json().catch(() => ({}))) as CsvImportResult;
+      if (res.ok && json.ok !== false) {
+        setCsvResult(json);
+        onToast(
+          `Đã cập nhật ${json.updated ?? 0} SKU, bỏ qua ${json.skipped ?? 0} dòng.`,
+        );
+      } else {
+        setCsvResult({ ...json, ok: false });
+        onToast(json.error ?? 'Không thể nhập file CSV.');
+      }
+    } catch {
+      onToast('Lỗi đọc hoặc gửi file CSV.');
+    } finally {
+      setCsvBusy(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/admin/auth', { method: 'DELETE' });
+    } finally {
+      window.location.reload();
+    }
+  };
 
   const loadHealth = async () => {
     setLoading(true);
@@ -147,6 +198,29 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
       secretHint: 'PUBLIC_TIKTOK_PIXEL_ID, TIKTOK_EVENTS_ACCESS_TOKEN',
     },
     {
+      label: 'Lịch dọn rác tự động Cron (/api/cron/maintenance)',
+      ready: Boolean(integrations?.cronSecretConfigured),
+      detail: integrations?.cronSecretConfigured
+        ? 'Đã có CRON_SECRET — Cron Trigger có thể gọi dọn rác D1 định kỳ'
+        : 'Chưa nạp CRON_SECRET — endpoint dọn rác tự động đang khóa (503)',
+      secretHint: 'CRON_SECRET (wrangler secret put CRON_SECRET)',
+    },
+    {
+      label: 'Cổng mật khẩu tạm /mi-tam (workers.dev)',
+      ready: Boolean(integrations?.adminPasscodeConfigured),
+      detail: integrations?.adminPasscodeConfigured
+        ? 'Đã bật mật khẩu truy cập tạm thời cho bản workers.dev'
+        : 'Chưa đặt ADMIN_ACCESS_PASSCODE — dùng Cloudflare Access khi có domain chính thức',
+      secretHint: 'ADMIN_ACCESS_PASSCODE',
+    },
+    {
+      label: 'AI Studio Assistant (Cloudflare Workers AI Free / Gemini)',
+      ready: true,
+      detail:
+        'Đã kích hoạt trợ lý AI viết SEO sản phẩm, soạn Blog/FAQ GEO & gợi ý trả lời đánh giá (ưu tiên Gemini 2.5 Flash → Cloudflare Workers AI Free → Smart Template)',
+      secretHint: 'GEMINI_API_KEY (tùy chọn) hoặc Cloudflare Workers AI Free binding [ai]',
+    },
+    {
       label: 'Đồng bộ kho & đơn hàng Sapo POS (Phase 6)',
       ready: Boolean(integrations?.sapoConfigured),
       detail: integrations?.sapoConfigured
@@ -157,9 +231,33 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
   ];
 
   const readyCount = readinessItems.filter((item) => item.ready).length;
+  const sapoWebhookPath = '/api/webhooks/sapo';
+  const sapoWebhookUrl = `${(integrations?.siteUrl ?? '').replace(/\/+$/, '')}${sapoWebhookPath}`;
+
+  const handleCopyWebhookUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(sapoWebhookUrl || sapoWebhookPath);
+      onToast('Đã sao chép URL Webhook Sapo!');
+    } catch {
+      onToast(`URL Webhook: ${sapoWebhookUrl || sapoWebhookPath}`);
+    }
+  };
 
   return (
     <div className="space-y-6" data-testid="admin-system-tab">
+      {/* Session bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white px-6 py-3">
+        <span className="text-xs text-[#666]">Phiên quản trị /mi-tam (đăng nhập bằng mật khẩu tạm)</span>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] whitespace-nowrap hover:border-[#1c1c1c]"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          Đăng xuất phiên /mi-tam
+        </button>
+      </div>
+
       {/* Header Actions: D1 Backup & Cleanup */}
       <div className="rounded-xl border border-[var(--color-border)] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-border)] pb-4">
@@ -179,7 +277,7 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
             <button
               type="button"
               onClick={loadHealth}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] hover:border-[#1c1c1c]"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] whitespace-nowrap hover:border-[#1c1c1c]"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               Làm mới
@@ -187,7 +285,7 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
             <a
               href="/api/admin/backup"
               download
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--color-ink)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] hover:bg-[#1c1c1c] hover:text-white"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-ink)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] whitespace-nowrap hover:bg-[#1c1c1c] hover:text-white"
             >
               <Download className="h-3.5 w-3.5" />
               Tải bản sao lưu D1 (.json)
@@ -196,7 +294,7 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
               type="button"
               onClick={handleCleanup}
               disabled={cleaning}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--color-brand-rose)] px-4 text-xs font-semibold text-white hover:bg-[var(--color-brand-rose-hover)] disabled:opacity-50"
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--color-brand-rose)] px-4 text-xs font-semibold text-white whitespace-nowrap hover:bg-[var(--color-brand-rose-hover)] disabled:opacity-50"
             >
               <Trash2 className="h-3.5 w-3.5" />
               {cleaning ? 'Đang dọn rác...' : 'Dọn rác D1 ngay'}
@@ -244,6 +342,139 @@ export default function AdminSystemTab({ onToast }: AdminSystemTabProps) {
             <strong>{lastCleanup.prunedBackInStock}</strong> dòng thông báo hàng cũ.
           </div>
         )}
+      </div>
+
+      {/* Bulk CSV Pricing & Stock */}
+      <div className="rounded-xl border border-[var(--color-border)] bg-white p-6">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.1em] text-[#1c1c1c] uppercase">
+          <FileSpreadsheet className="h-4 w-4 text-[var(--color-brand-rose)]" />
+          <span>Nhập / Xuất Bảng Giá USD & Tồn Kho hàng loạt (CSV / Excel)</span>
+        </div>
+        <p className="mt-1 text-xs text-[#666]">
+          Tải bảng giá về, chỉnh trong Excel rồi tải lên lại. Giá luôn tính bằng USD và được kiểm tra phía máy chủ.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <a
+            href="/api/admin/pricing-csv"
+            download
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-ink)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] whitespace-nowrap hover:bg-[#1c1c1c] hover:text-white"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Tải toàn bộ bảng giá SKU (.csv)
+          </a>
+          <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-[var(--color-brand-rose)] px-4 text-xs font-semibold text-white whitespace-nowrap hover:bg-[var(--color-brand-rose-hover)]">
+            <Upload className="h-3.5 w-3.5" />
+            {csvBusy ? 'Đang nhập CSV...' : 'Tải lên file CSV để cập nhật'}
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              disabled={csvBusy}
+              onChange={(e) => {
+                const input = e.currentTarget;
+                void handleCsvUpload(input.files?.[0]).finally(() => {
+                  input.value = '';
+                });
+              }}
+            />
+          </label>
+        </div>
+        {csvResult && (
+          <div
+            className={`mt-4 rounded-xl border px-4 py-3 text-xs ${
+              csvResult.ok === false
+                ? 'border-red-200 bg-red-50 text-red-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            {csvResult.ok === false ? (
+              <strong>{csvResult.error ?? 'Nhập CSV thất bại.'}</strong>
+            ) : (
+              <span>
+                Đã cập nhật <strong>{csvResult.updated ?? 0}</strong> SKU, bỏ qua{' '}
+                <strong>{csvResult.skipped ?? 0}</strong> dòng.
+              </span>
+            )}
+            {csvResult.errors && csvResult.errors.length > 0 && (
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 font-mono text-[11px]">
+                {csvResult.errors.slice(0, 20).map((err, idx) => (
+                  <li key={idx}>
+                    {typeof err === 'string'
+                      ? err
+                      : `Dòng ${err.row ?? err.line ?? '?'}: ${err.message ?? err.error ?? 'Lỗi'}`}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Smart Sapo Catalog Sync (Auto Webhook) */}
+      <div className="rounded-xl border border-[var(--color-border)] bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-4">
+          <div>
+            <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.1em] text-[#1c1c1c] uppercase">
+              <Link2 className="h-4 w-4 text-[var(--color-brand-rose)]" />
+              <span>Đồng bộ Danh mục Thông minh từ Sapo (Webhook tự động)</span>
+            </div>
+            <p className="mt-1 text-xs text-[#666]">
+              Dán đường dẫn Webhook dưới đây vào trang quản trị Sapo (sự kiện:{' '}
+              <code className="font-mono text-[11px] text-[#1c1c1c]">products/create</code>,{' '}
+              <code className="font-mono text-[11px] text-[#1c1c1c]">products/update</code>,{' '}
+              <code className="font-mono text-[11px] text-[#1c1c1c]">products/delete</code>,{' '}
+              <code className="font-mono text-[11px] text-[#1c1c1c]">inventory_levels/update</code>).
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <div className="flex h-10 min-w-[260px] flex-1 items-center rounded-lg border border-[var(--color-border-strong)] bg-[var(--color-surface-alt)]/60 px-3.5 font-mono text-xs text-[#1c1c1c]">
+            <span className="truncate">{sapoWebhookUrl || sapoWebhookPath}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyWebhookUrl}
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-ink)] bg-white px-3.5 text-xs font-semibold text-[#1c1c1c] whitespace-nowrap hover:bg-[#1c1c1c] hover:text-white"
+          >
+            <Copy className="h-3.5 w-3.5" />
+            Sao chép URL
+          </button>
+        </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/50 p-4">
+            <div className="text-xs font-semibold text-[#1c1c1c]">
+              1. Sapo xóa SP → Site tự xóa/ẩn ngay
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#666]">
+              Tự động gỡ biến thể đã xóa trên Sapo. Nếu sản phẩm hết biến thể và chưa từng có đơn
+              hàng sẽ xóa sạch; nếu đã có đơn sẽ tự ẩn về <strong>Bản nháp</strong> để giữ lịch sử
+              đơn.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/50 p-4">
+            <div className="text-xs font-semibold text-[#1c1c1c]">
+              2. Sapo thêm SP mới → Tự tạo Bản nháp
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#666]">
+              Chỉ nhận nhóm hàng mi &amp; dụng cụ khô xuất khẩu được (tự chặn keo nối, dung dịch,
+              pin, đèn UV...) và đưa vào mục <strong>Bản nháp</strong> chờ bạn duyệt nội dung EN
+              &amp; giá USD.
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/50 p-4">
+            <div className="text-xs font-semibold text-[#1c1c1c]">
+              3. Sapo sửa SP đã có → CHỈ cập nhật tồn kho
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#666]">
+              <strong>CHỈ cập nhật tồn kho</strong>, giữ nguyên 100% Tên EN, Giá USD, Ảnh &amp; Mô
+              tả SEO bạn đã chỉnh trong <strong>/mi-tam</strong>!
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Go-Live & Phase 6 Integration Readiness */}

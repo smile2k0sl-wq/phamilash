@@ -11,12 +11,14 @@ import TrustBar from '../components/islands/TrustBar';
 import JsonLd from '../components/seo/JsonLd.astro';
 import { buildOrganizationJsonLd, buildWebsiteJsonLd } from '../lib/seo/jsonld';
 import { resolveCommerceRepository } from '../lib/repositories';
+import { listBlogArticles } from '../lib/blog/articles';
+import { DEFAULT_HOME_SECTIONS } from '../lib/site-settings';
 
 const { repo } = await resolveCommerceRepository();
 const [
   featuredProducts,
   categoryMap,
-  blogArticles,
+  allBlogArticles,
   premadeSiblingLinks,
   settings,
 ] = await Promise.all([
@@ -25,11 +27,13 @@ const [
     ['classic', 'volume', 'tweezers', 'accessories', 'premade-volume-fans'],
     8,
   ),
-  repo.getBlogArticles(),
+  listBlogArticles(),
   repo.getSiblingProducts('sg-premade-volume-fans'),
   repo.getSiteSettings(),
 ]);
+const blogArticles = allBlogArticles.slice(0, 6);
 const flags = settings.featureFlags;
+const homeImgs = settings.homeSections ?? DEFAULT_HOME_SECTIONS;
 const siteUrl = (Astro.site ?? Astro.url).origin;
 const homeJsonLd = [buildOrganizationJsonLd(siteUrl), buildWebsiteJsonLd(siteUrl)];
 
@@ -199,24 +203,28 @@ const POPULAR_COLLECTIONS = [
     title: 'PREMADE LASH FANS',
     subtitle: 'Short Stem · Long Stem · Pointy Base (3D–14D)',
     href: '/collections/premade-volume-fans',
+    imageUrl: homeImgs.popularCollections?.premadeFansUrl ?? '',
   },
   {
     eyebrow: 'HAND-CALIBRATED',
     title: 'OUR TOP TWEEZER PICKS',
     subtitle: 'Diamond Fiber-Tip Volume & Isolation Tweezers',
     href: '/collections/tweezers',
+    imageUrl: homeImgs.popularCollections?.tweezersUrl ?? '',
   },
   {
     eyebrow: 'CASHMERE MATTE',
     title: 'CLASSIC & VOLUME TRAYS',
     subtitle: '16-Row Foil-Back Trays in Black & Espresso Brown',
     href: '/collections/classic',
+    imageUrl: homeImgs.popularCollections?.classicUrl ?? '',
   },
   {
     eyebrow: 'BUNDLE & SAVE',
     title: 'STUDIO KITS & ESSENTIALS',
     subtitle: 'Starter Kits, Hydrogel Pads & Oil-Free Cleansers',
     href: '/collections/kits',
+    imageUrl: homeImgs.popularCollections?.kitsUrl ?? '',
   },
 ];
 ---
@@ -348,10 +356,19 @@ const POPULAR_COLLECTIONS = [
     class="reveal-section border-t border-[var(--color-border)] bg-white px-4 py-8 sm:px-6 sm:py-12 lg:px-10 xl:px-12"
   >
     <div class="grid w-full overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] shadow-[var(--shadow-sm)] lg:grid-cols-2">
-      <div class="flex min-h-[190px] items-center justify-center bg-[var(--color-media-frame)] p-6 text-center sm:min-h-[280px] lg:min-h-[420px]">
-        <div class="text-xs font-medium tracking-[0.16em] text-[var(--color-muted)] uppercase">
-          Promotional Image Slot · Salon &amp; Wholesale
-        </div>
+      <div class="relative flex min-h-[190px] items-center justify-center overflow-hidden bg-[var(--color-media-frame)] text-center sm:min-h-[280px] lg:min-h-[420px]">
+        {homeImgs.wholesaleBannerUrl ? (
+          <img
+            src={homeImgs.wholesaleBannerUrl}
+            alt="Phami Lash Wholesale & Salon Partner Program"
+            loading="lazy"
+            class="h-full w-full object-cover"
+          />
+        ) : (
+          <div class="p-6 text-xs font-medium tracking-[0.16em] text-[var(--color-muted)] uppercase">
+            Promotional Image Slot · Salon &amp; Wholesale
+          </div>
+        )}
       </div>
 
       <div class="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-14">
@@ -402,27 +419,39 @@ const POPULAR_COLLECTIONS = [
       data-snap-slider="testimonials"
       class="no-scrollbar -mx-4 mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 md:mx-0 md:mt-10 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:py-0 xl:grid-cols-4"
     >
-      {TESTIMONIALS.map((item) => (
-        <article class="flex w-[82vw] max-w-[330px] shrink-0 snap-center flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-sm)] transition duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-md)] md:w-auto md:max-w-none">
-          <div class="flex aspect-[16/10] items-center justify-center bg-[var(--color-media-frame)] text-[11px] tracking-[0.14em] text-[var(--color-muted)] uppercase">
-            Artist Portrait Slot
-          </div>
-          <div class="flex flex-1 flex-col p-6 text-center">
-            <div class="text-sm tracking-[0.16em] text-[var(--color-star)]">★★★★★</div>
-            <p class="mt-3 flex-1 text-sm font-light leading-relaxed text-[var(--color-ink)]">
-              &ldquo;{item.quote}&rdquo;
-            </p>
-            <div class="mt-5 border-t border-[var(--color-border)] pt-4">
-              <div class="text-xs font-semibold tracking-[0.12em] text-[var(--color-ink)] uppercase">
-                {item.name}
-              </div>
-              <div class="mt-0.5 text-[11px] font-light text-[var(--color-muted)]">
-                {item.role}
+      {TESTIMONIALS.map((item, idx) => {
+        const portraitUrl = homeImgs.testimonialPortraits?.[idx] ?? '';
+        return (
+          <article class="flex w-[82vw] max-w-[330px] shrink-0 snap-center flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-sm)] transition duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-md)] md:w-auto md:max-w-none">
+            <div class="flex aspect-[16/10] items-center justify-center overflow-hidden bg-[var(--color-media-frame)] text-[11px] tracking-[0.14em] text-[var(--color-muted)] uppercase">
+              {portraitUrl ? (
+                <img
+                  src={portraitUrl}
+                  alt={item.name}
+                  loading="lazy"
+                  class="h-full w-full object-cover"
+                />
+              ) : (
+                <>Artist Portrait Slot</>
+              )}
+            </div>
+            <div class="flex flex-1 flex-col p-6 text-center">
+              <div class="text-sm tracking-[0.16em] text-[var(--color-star)]">★★★★★</div>
+              <p class="mt-3 flex-1 text-sm font-light leading-relaxed text-[var(--color-ink)]">
+                &ldquo;{item.quote}&rdquo;
+              </p>
+              <div class="mt-5 border-t border-[var(--color-border)] pt-4">
+                <div class="text-xs font-semibold tracking-[0.12em] text-[var(--color-ink)] uppercase">
+                  {item.name}
+                </div>
+                <div class="mt-0.5 text-[11px] font-light text-[var(--color-muted)]">
+                  {item.role}
+                </div>
               </div>
             </div>
-          </div>
-        </article>
-      ))}
+          </article>
+        );
+      })}
     </div>
     <div data-snap-dots="testimonials" class="mt-4 flex items-center justify-between px-1 md:hidden">
       <button type="button" data-snap-prev aria-label="Previous testimonial" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-white hover:text-[var(--color-brand-rose)]">←</button>
@@ -468,10 +497,19 @@ const POPULAR_COLLECTIONS = [
         </div>
       </div>
 
-      <div class="order-1 flex min-h-[190px] items-center justify-center bg-[var(--color-media-frame)] p-6 text-center sm:min-h-[280px] lg:order-2 lg:min-h-[420px]">
-        <div class="text-xs font-medium tracking-[0.16em] text-[var(--color-muted)] uppercase">
-          New Arrival Showcase Slot · Anime Wispy Collection
-        </div>
+      <div class="relative order-1 flex min-h-[190px] items-center justify-center overflow-hidden bg-[var(--color-media-frame)] text-center sm:min-h-[280px] lg:order-2 lg:min-h-[420px]">
+        {homeImgs.newArrivalBannerUrl ? (
+          <img
+            src={homeImgs.newArrivalBannerUrl}
+            alt="Anime Lashes & Soft Wispy Fans New Arrival"
+            loading="lazy"
+            class="h-full w-full object-cover"
+          />
+        ) : (
+          <div class="p-6 text-xs font-medium tracking-[0.16em] text-[var(--color-muted)] uppercase">
+            New Arrival Showcase Slot · Anime Wispy Collection
+          </div>
+        )}
       </div>
     </div>
 
@@ -515,7 +553,16 @@ const POPULAR_COLLECTIONS = [
               href={`/blogs/news/${article.slug}`}
               class="flex aspect-[16/10] items-center justify-center rounded-b-2xl bg-[var(--color-media-frame)] text-[11px] tracking-[0.14em] text-[var(--color-muted)] uppercase transition group-hover:opacity-85"
             >
-              Blog Cover Slot · {article.category}
+              {article.coverImageUrl ? (
+                <img
+                  src={article.coverImageUrl}
+                  alt={article.title}
+                  loading="lazy"
+                  class="h-full w-full rounded-b-2xl object-cover"
+                />
+              ) : (
+                <>Blog Cover Slot · {article.category}</>
+              )}
             </a>
             <div class="flex flex-1 flex-col p-5">
               <div class="text-[11px] font-semibold tracking-[0.12em] text-[var(--color-brand-rose)] uppercase">
@@ -580,17 +627,29 @@ const POPULAR_COLLECTIONS = [
             href={col.href}
             class="focal-btn group relative flex min-h-[250px] w-[76vw] max-w-[300px] shrink-0 snap-center flex-col justify-end overflow-hidden rounded-3xl bg-gradient-to-br from-[#22201f] via-[#2f2629] to-[#4a2b37] p-6 text-white shadow-[var(--shadow-md)] sm:min-h-[320px] sm:w-auto sm:max-w-none sm:p-7"
           >
-            <div class="pointer-events-none absolute top-4 right-4 rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] tracking-[0.12em] text-white/45 uppercase">
-              Collection Slot
-            </div>
-            <span class="text-[11px] font-semibold tracking-[0.16em] text-[var(--color-brand-pastel)] uppercase">
+            {col.imageUrl ? (
+              <>
+                <img
+                  src={col.imageUrl}
+                  alt={col.title}
+                  loading="lazy"
+                  class="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                />
+                <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/15" />
+              </>
+            ) : (
+              <div class="pointer-events-none absolute top-4 right-4 rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] tracking-[0.12em] text-white/45 uppercase">
+                Collection Slot
+              </div>
+            )}
+            <span class="relative z-10 text-[11px] font-semibold tracking-[0.16em] text-[var(--color-brand-pastel)] uppercase">
               {col.eyebrow}
             </span>
-            <h3 class="mt-1.5 text-xl font-semibold tracking-[0.06em] text-white uppercase">
+            <h3 class="relative z-10 mt-1.5 text-xl font-semibold tracking-[0.06em] text-white uppercase">
               {col.title}
             </h3>
-            <p class="mt-1.5 text-xs font-light text-white/80">{col.subtitle}</p>
-            <span class="mt-4 inline-block w-fit border-b border-[var(--color-brand-accent)] pb-0.5 text-[11px] font-semibold tracking-[0.16em] uppercase transition group-hover:opacity-75">
+            <p class="relative z-10 mt-1.5 text-xs font-light text-white/80">{col.subtitle}</p>
+            <span class="relative z-10 mt-4 inline-block w-fit border-b border-[var(--color-brand-accent)] pb-0.5 text-[11px] font-semibold tracking-[0.16em] uppercase transition group-hover:opacity-75">
               Shop Collection
             </span>
           </a>
@@ -620,8 +679,17 @@ const POPULAR_COLLECTIONS = [
   >
     <div class="grid w-full items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-10 xl:px-12">
       <div class="lg:col-span-5">
-        <div class="flex aspect-[4/3] items-center justify-center rounded-3xl border border-[var(--color-border)] bg-[var(--color-media-frame)] text-xs tracking-[0.14em] text-[var(--color-muted)] uppercase">
-          Founder / Studio Story Slot
+        <div class="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-media-frame)] text-xs tracking-[0.14em] text-[var(--color-muted)] uppercase">
+          {homeImgs.ourStoryImageUrl ? (
+            <img
+              src={homeImgs.ourStoryImageUrl}
+              alt="Phami Lash Story — Crafted in Vietnam for Global Lash Artists"
+              loading="lazy"
+              class="h-full w-full object-cover"
+            />
+          ) : (
+            <>Founder / Studio Story Slot</>
+          )}
         </div>
       </div>
 

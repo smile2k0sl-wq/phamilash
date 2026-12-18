@@ -25,6 +25,10 @@ import {
 import {
   DEFAULT_BRAND_THEME,
   DEFAULT_HERO_SLIDES,
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_SOCIAL_LINKS,
+  type HomeSectionImagesSetting,
+  type SocialLinksSetting,
   type BrandThemeSetting,
   type HeroSlideSetting,
   type StoreSiteSettings,
@@ -82,6 +86,8 @@ function mapVariant(row: ProductVariantRow): ProductVariant {
     weightGrams: row.weightGrams,
     imageUrl: row.imageUrl,
     isActive: row.isActive,
+    sapoVariantId: row.sapoVariantId ?? null,
+    sapoSku: row.sapoSku ?? null,
   };
 }
 
@@ -656,7 +662,39 @@ export class D1Repository implements CommerceRepository {
       DEFAULT_HERO_SLIDES,
     );
 
-    return { featureFlags, brand, shippingZones, heroSlides };
+    const socialLinks: SocialLinksSetting = {
+      ...DEFAULT_SOCIAL_LINKS,
+      ...safeJson<Partial<SocialLinksSetting>>(map.get('social_links'), {}),
+    };
+
+    const rawHome = safeJson<Partial<HomeSectionImagesSetting>>(
+      map.get('home_sections'),
+      {},
+    );
+    const homeSections: HomeSectionImagesSetting = {
+      wholesaleBannerUrl:
+        rawHome.wholesaleBannerUrl ?? DEFAULT_HOME_SECTIONS.wholesaleBannerUrl,
+      newArrivalBannerUrl:
+        rawHome.newArrivalBannerUrl ?? DEFAULT_HOME_SECTIONS.newArrivalBannerUrl,
+      ourStoryImageUrl:
+        rawHome.ourStoryImageUrl ?? DEFAULT_HOME_SECTIONS.ourStoryImageUrl,
+      popularCollections: {
+        ...DEFAULT_HOME_SECTIONS.popularCollections,
+        ...(rawHome.popularCollections ?? {}),
+      },
+      testimonialPortraits: Array.isArray(rawHome.testimonialPortraits)
+        ? [0, 1, 2, 3].map((i) => rawHome.testimonialPortraits?.[i] ?? '')
+        : [...DEFAULT_HOME_SECTIONS.testimonialPortraits],
+    };
+
+    return {
+      featureFlags,
+      brand,
+      shippingZones,
+      heroSlides,
+      socialLinks,
+      homeSections,
+    };
   }
 
   async getFeatureFlags(): Promise<FeatureFlags> {
@@ -678,6 +716,28 @@ export class D1Repository implements CommerceRepository {
         ? { ...current.shippingZones, ...partial.shippingZones }
         : current.shippingZones,
       heroSlides: partial.heroSlides ?? current.heroSlides,
+      socialLinks: partial.socialLinks
+        ? { ...DEFAULT_SOCIAL_LINKS, ...current.socialLinks, ...partial.socialLinks }
+        : current.socialLinks,
+      homeSections: partial.homeSections
+        ? {
+            ...DEFAULT_HOME_SECTIONS,
+            ...(current.homeSections ?? {}),
+            ...partial.homeSections,
+            popularCollections: {
+              ...DEFAULT_HOME_SECTIONS.popularCollections,
+              ...(current.homeSections?.popularCollections ?? {}),
+              ...(partial.homeSections.popularCollections ?? {}),
+            },
+            testimonialPortraits: Array.isArray(partial.homeSections.testimonialPortraits)
+              ? [0, 1, 2, 3].map(
+                  (i) => partial.homeSections?.testimonialPortraits?.[i] ?? '',
+                )
+              : current.homeSections?.testimonialPortraits ?? [
+                  ...DEFAULT_HOME_SECTIONS.testimonialPortraits,
+                ],
+          }
+        : current.homeSections,
     };
 
     const entries: Array<[string, unknown]> = [
@@ -685,6 +745,8 @@ export class D1Repository implements CommerceRepository {
       ['brand_theme', next.brand],
       ['shipping_zones', next.shippingZones],
       ['hero_slides', next.heroSlides],
+      ['social_links', next.socialLinks ?? DEFAULT_SOCIAL_LINKS],
+      ['home_sections', next.homeSections ?? DEFAULT_HOME_SECTIONS],
     ];
 
     for (const [key, value] of entries) {
@@ -766,6 +828,9 @@ export class D1Repository implements CommerceRepository {
           isFeatured: input.isFeatured ?? existing[0].isFeatured,
           isBestSeller: input.isBestSeller ?? existing[0].isBestSeller,
           salesRank: input.salesRank ?? existing[0].salesRank,
+          seoMetaJson: input.seoMeta
+            ? JSON.stringify(input.seoMeta)
+            : existing[0].seoMetaJson,
           updatedAt: now,
         })
         .where(eq(products.id, id));
@@ -790,10 +855,12 @@ export class D1Repository implements CommerceRepository {
         isFeatured: input.isFeatured ?? false,
         isBestSeller: input.isBestSeller ?? false,
         salesRank: input.salesRank ?? 50,
-        seoMetaJson: JSON.stringify({
-          title: `${input.title.trim()} | Phami Lash`,
-          description: (input.description ?? '').slice(0, 155),
-        }),
+        seoMetaJson: JSON.stringify(
+          input.seoMeta ?? {
+            title: `${input.title.trim()} | Phami Lash`,
+            description: (input.description ?? '').slice(0, 155),
+          },
+        ),
         createdAt: now,
         updatedAt: now,
       });
@@ -870,6 +937,14 @@ export class D1Repository implements CommerceRepository {
       weightGrams: input.weightGrams ?? 45,
       imageUrl: input.imageUrl ?? null,
       isActive: input.isActive ?? true,
+      sapoVariantId:
+        input.sapoVariantId !== undefined
+          ? input.sapoVariantId?.trim() || null
+          : (existing[0]?.sapoVariantId ?? null),
+      sapoSku:
+        input.sapoSku !== undefined
+          ? input.sapoSku?.trim() || null
+          : (existing[0]?.sapoSku ?? null),
     };
 
     if (existing[0]) {
