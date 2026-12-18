@@ -1,6 +1,11 @@
 /// <reference types="@cloudflare/workers-types" />
 
-export type CatalogCacheScope = 'products' | 'categories' | 'settings' | 'blogs';
+export type CatalogCacheScope =
+  | 'products'
+  | 'categories'
+  | 'settings'
+  | 'blogs'
+  | 'admin_overview';
 
 interface CacheEnvelope<T> {
   fetchedAt: number;
@@ -8,9 +13,11 @@ interface CacheEnvelope<T> {
 }
 
 const KEY_PREFIX = 'phm_cat_v1:';
-const L1_TTL_MS = 60_000; // 60 seconds in Worker isolate RAM (0 D1 + 0 KV reads)
-const L2_FRESH_TTL_MS = 15 * 60_000; // 15 minutes logical freshness in Cloudflare KV (0 D1 reads)
-const L2_RETENTION_SECONDS = 86_400; // 24 hours stored in KV for Stale-If-Error anti-500 fallback
+const EDGE_CACHE_ORIGIN = 'https://cache.phamilash.internal';
+const L1_TTL_MS = 60_000; // 60s Worker isolate RAM (0 D1, 0 Edge, 0 KV)
+const L2_EDGE_TTL_SECONDS = 300; // 5m Cloudflare Edge Cache API (UNLIMITED & FREE)
+const L3_KV_FRESH_TTL_MS = 30 * 60_000; // 30m KV logical freshness (<200 writes/day vs 1,000 Free limit)
+const L3_KV_RETENTION_SECONDS = 86_400; // 24h KV storage for Stale-If-Error anti-500 fallback
 
 const l1Cache = new Map<string, CacheEnvelope<unknown>>();
 const inFlight = new Map<string, Promise<unknown>>();
@@ -19,12 +26,28 @@ function cacheKey(scope: CatalogCacheScope): string {
   return `${KEY_PREFIX}${scope}`;
 }
 
+function edgeCacheRequest(scope: CatalogCacheScope): Request {
+  return new Request(`${EDGE_CACHE_ORIGIN}/catalog/${scope}`, { method: 'GET' });
+}
+
+export function getCloudflareEdgeCache(): Cache | null {
+  try {
+    const c = (globalThis as unknown as { caches?: { default?: Cache } }).caches
+      ?.default;
+    return c && typeof c.match === 'function' && typeof c.put === 'function'
+      ? c
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * 2-tier Cloudflare Free catalog cache (L1 Worker RAM + L2 KV SESSION) with:
- * - In-flight request coalescing (prevents thundering herd duplicate D1 scans)
- * - 95%–99% reduction in D1 Rows Read
- * - Stale-If-Error fallback (serves last known good KV/L1 snapshot instead of HTTP 500
- *   if D1 ever hits a transient error or daily Free rows-read hard limit)
+ * 3-tier Cloudflare Free catalog cache:
+ * - L1: Worker Isolate RAM (60s) -> 0 D1, 0 Edge, 0 KV reads
+ * - L2: Cloudflare Edge Cache API `caches.default` (5m) -> UNLIMITED & FREE, 0 D1, 0 KV reads
+ * - L3: Cloudflare KV `SESSION` (30m fresh / 24h retention) -> <200 KV writes/day + Stale-If-Error anti-500 shield
+ * Also coalesces concurrent cold-start requests into 1 single D1 query.
  */
 export async function cachedCatalogRead<T>(
   scope: CatalogCacheScope,
@@ -32,14 +55,18 @@ export async function cachedCatalogRead<T>(
   loader: () => Promise<T>,
   options?: {
     l1TtlMs?: number;
-    l2FreshTtlMs?: number;
+    l2EdgeTtlSeconds?: number;
+    l3KvFreshTtlMs?: number;
+    useEdgeAndKv?: boolean;
     bypassCache?: boolean;
   },
 ): Promise<T> {
   const key = cacheKey(scope);
   const now = Date.now();
   const l1Ttl = options?.l1TtlMs ?? L1_TTL_MS;
-  const l2FreshTtl = options?.l2FreshTtlMs ?? L2_FRESH_TTL_MS;
+  const l2EdgeTtlSec = options?.l2EdgeTtlSeconds ?? L2_EDGE_TTL_SECONDS;
+  const l3KvFreshTtl = options?.l3KvFreshTtlMs ?? L3_KV_FRESH_TTL_MS;
+  const useEdgeAndKv = options?.useEdgeAndKv ?? scope !== 'admin_overview';
   const bypass = Boolean(options?.bypassCache);
 
   const l1Entry = l1Cache.get(key) as CacheEnvelope<T> | undefined;
@@ -54,14 +81,48 @@ export async function cachedCatalogRead<T>(
   }
 
   const run = (async (): Promise<T> => {
+    const edgeCache = useEdgeAndKv ? getCloudflareEdgeCache() : null;
+
+    // L2: Cloudflare Edge Cache API (UNLIMITED & FREE)
+    if (!bypass && edgeCache) {
+      try {
+        const edgeRes = await edgeCache.match(edgeCacheRequest(scope));
+        if (edgeRes) {
+          const parsed = (await edgeRes.json()) as CacheEnvelope<T> | null;
+          if (parsed && typeof parsed.fetchedAt === 'number' && 'data' in parsed) {
+            l1Cache.set(key, parsed);
+            return parsed.data;
+          }
+        }
+      } catch {
+        // Ignore Edge Cache errors and fall through
+      }
+    }
+
+    // L3: Cloudflare KV `SESSION` (30m fresh + 24h stale backup)
     let kvEntry: CacheEnvelope<T> | null = null;
-    if (!bypass && kv) {
+    if (!bypass && useEdgeAndKv && kv) {
       try {
         const parsed = (await kv.get(key, 'json')) as CacheEnvelope<T> | null;
         if (parsed && typeof parsed.fetchedAt === 'number' && 'data' in parsed) {
           kvEntry = parsed;
-          if (now - parsed.fetchedAt < l2FreshTtl) {
+          if (now - parsed.fetchedAt < l3KvFreshTtl) {
             l1Cache.set(key, parsed);
+            if (edgeCache) {
+              try {
+                await edgeCache.put(
+                  edgeCacheRequest(scope),
+                  new Response(JSON.stringify(parsed), {
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Cache-Control': `public, max-age=${l2EdgeTtlSec}`,
+                    },
+                  }),
+                );
+              } catch {
+                // ignore edge put error
+              }
+            }
             return parsed.data;
           }
         }
@@ -77,18 +138,37 @@ export async function cachedCatalogRead<T>(
         data: freshData,
       };
       l1Cache.set(key, envelope);
-      if (kv) {
-        try {
-          await kv.put(key, JSON.stringify(envelope), {
-            expirationTtl: L2_RETENTION_SECONDS,
-          });
-        } catch {
-          // Ignore KV write quota/transient errors; L1 still serves warm reads
+
+      if (useEdgeAndKv) {
+        const serialized = JSON.stringify(envelope);
+        if (edgeCache) {
+          try {
+            await edgeCache.put(
+              edgeCacheRequest(scope),
+              new Response(serialized, {
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Cache-Control': `public, max-age=${l2EdgeTtlSec}`,
+                },
+              }),
+            );
+          } catch {
+            // ignore edge put failure
+          }
+        }
+        if (kv) {
+          try {
+            await kv.put(key, serialized, {
+              expirationTtl: L3_KV_RETENTION_SECONDS,
+            });
+          } catch {
+            // Ignore KV write quota/transient errors; L1 + L2 still serve reads
+          }
         }
       }
       return freshData;
     } catch (err) {
-      // Stale-If-Error anti-500 fallback: return last good KV or L1 snapshot if available
+      // Stale-If-Error anti-500 fallback: serve last known good KV or L1 snapshot
       if (kvEntry) {
         l1Cache.set(key, { fetchedAt: Date.now(), data: kvEntry.data });
         return kvEntry.data;
@@ -96,8 +176,7 @@ export async function cachedCatalogRead<T>(
       if (l1Entry) {
         return l1Entry.data;
       }
-      // Last-chance KV read if we bypassed KV above (e.g. bypassCache=true during D1 outage)
-      if (kv) {
+      if (useEdgeAndKv && kv) {
         try {
           const fallback = (await kv.get(key, 'json')) as CacheEnvelope<T> | null;
           if (fallback && 'data' in fallback) {
@@ -125,27 +204,43 @@ export async function cachedCatalogRead<T>(
 }
 
 /**
- * Invalidates one or more catalog cache scopes immediately across L1 RAM and L2 KV.
- * Called automatically after admin edits and Sapo inventory webhooks so updates go live instantly.
+ * Invalidates one or more catalog cache scopes immediately across L1 RAM,
+ * L2 Cloudflare Edge Cache, and L3 KV (plus admin_overview L1).
  */
 export async function invalidateCatalogCache(
   kv: KVNamespace | undefined,
   scopes: CatalogCacheScope[] = ['products', 'categories', 'settings', 'blogs'],
 ): Promise<void> {
-  const unique = Array.from(new Set(scopes));
+  const unique = Array.from(new Set<CatalogCacheScope>([...scopes, 'admin_overview']));
+  const edgeCache = getCloudflareEdgeCache();
+
   for (const scope of unique) {
     const key = cacheKey(scope);
     l1Cache.delete(key);
     inFlight.delete(key);
   }
-  if (!kv) return;
-  await Promise.all(
-    unique.map((scope) =>
-      kv.delete(cacheKey(scope)).catch(() => {
-        /* ignore kv delete failure */
-      }),
-    ),
-  );
+
+  const tasks: Promise<unknown>[] = [];
+  for (const scope of unique) {
+    if (scope === 'admin_overview') continue;
+    if (edgeCache) {
+      tasks.push(
+        edgeCache.delete(edgeCacheRequest(scope)).catch(() => {
+          /* ignore */
+        }),
+      );
+    }
+    if (kv) {
+      tasks.push(
+        kv.delete(cacheKey(scope)).catch(() => {
+          /* ignore */
+        }),
+      );
+    }
+  }
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
+  }
 }
 
 /**

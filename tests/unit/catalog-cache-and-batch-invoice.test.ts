@@ -5,6 +5,10 @@ import {
   invalidateCatalogCache,
 } from '../../src/lib/cache/catalog-cache';
 import {
+  isPrivateNoStorePath,
+  isPublicCacheableStorefrontRequest,
+} from '../../src/lib/cache/edge-headers';
+import {
   buildBatchLuxuryInvoicesHtml,
   buildLuxuryPhamiLashInvoiceHtml,
 } from '../../src/lib/utils/invoice-template';
@@ -190,5 +194,59 @@ describe('Batch Luxury Invoice Printing', () => {
       expect(batchHtml).toContain(`#${o.orderNumber}`);
     }
     expect(batchHtml).not.toMatch(/Sapo ID|STOCK-SYNCED|SKU:/i);
+  });
+});
+
+describe('Public Edge HTML Cache & Private No-Store Route Guards', () => {
+  it('allows Edge HTML caching on public storefront routes for anonymous shoppers', () => {
+    const publicPaths = [
+      '/',
+      '/collections/premade-volume-fans',
+      '/products/5d-premade-fans',
+      '/blogs/news',
+      '/blogs/news/lash-curl-guide',
+      '/pages/shipping-policy',
+      '/pages/privacy-policy',
+    ];
+    for (const p of publicPaths) {
+      const url = new URL(`https://phamilash.com${p}`);
+      const req = new Request(url, { method: 'GET' });
+      expect(isPublicCacheableStorefrontRequest(req, url)).toBe(true);
+    }
+  });
+
+  it('bypasses Edge HTML cache for authenticated admins and transactional routes', () => {
+    const homeUrl = new URL('https://phamilash.com/');
+    expect(
+      isPublicCacheableStorefrontRequest(
+        new Request(homeUrl, {
+          headers: { cookie: '__phamilash_admin_session=tok123' },
+        }),
+        homeUrl,
+      ),
+    ).toBe(false);
+    expect(
+      isPublicCacheableStorefrontRequest(
+        new Request(homeUrl, {
+          headers: { 'Cf-Access-Authenticated-User-Email': 'owner@phamilash.com' },
+        }),
+        homeUrl,
+      ),
+    ).toBe(false);
+
+    const privatePaths = [
+      '/cart',
+      '/checkout',
+      '/checkout/return',
+      '/account',
+      '/mi-tam',
+      '/pages/track-order',
+      '/search',
+    ];
+    for (const p of privatePaths) {
+      const url = new URL(`https://phamilash.com${p}`);
+      expect(isPublicCacheableStorefrontRequest(new Request(url), url)).toBe(false);
+      expect(isPrivateNoStorePath(p)).toBe(true);
+    }
   });
 });

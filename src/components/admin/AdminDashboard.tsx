@@ -360,10 +360,15 @@ export default function AdminDashboard() {
     toastTimerRef.current = setTimeout(() => setToast(null), type === 'error' ? 5000 : 3500);
   };
 
-  const loadOverview = async (opts?: { silent?: boolean; forceSettingsSync?: boolean }) => {
+  const loadOverview = async (opts?: {
+    silent?: boolean;
+    forceSettingsSync?: boolean;
+    fresh?: boolean;
+  }) => {
     if (!opts?.silent) setLoading(true);
     try {
-      const res = await fetch('/api/admin/overview', { cache: 'no-store' });
+      const endpoint = opts?.fresh ? '/api/admin/overview?fresh=1' : '/api/admin/overview';
+      const res = await fetch(endpoint, { cache: 'no-store' });
       if (!res.ok) {
         showToast(`Lỗi tải dữ liệu quản trị (HTTP ${res.status}).`, 'error');
         return;
@@ -1340,7 +1345,7 @@ export default function AdminDashboard() {
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
-              onClick={() => void loadOverview()}
+              onClick={() => void loadOverview({ fresh: true })}
               title="Tải lại dữ liệu"
               className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/25 px-2.5 text-xs text-white/90 whitespace-nowrap hover:border-white hover:text-white sm:px-3"
             >

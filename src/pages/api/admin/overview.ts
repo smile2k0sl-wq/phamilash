@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { ensureD1Initialized } from '../../../db/bootstrap';
+import { cachedCatalogRead } from '../../../lib/cache/catalog-cache';
 import { getWorkerEnv } from '../../../lib/env';
 import { resolveCommerceRepository } from '../../../lib/repositories';
 import type { AdminDashboardStats } from '../../../lib/repositories/types';
@@ -85,7 +86,8 @@ interface SubCountsRow {
   bis_count: number;
 }
 
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ url }) => {
+  const bypassCache = url.searchParams.get('fresh') === '1';
   const [env, { repo, mode }] = await Promise.all([
     getWorkerEnv(),
     resolveCommerceRepository(),
@@ -93,173 +95,179 @@ export const GET: APIRoute = async () => {
 
   if (mode === 'd1' && env.DB) {
     const db = env.DB;
-    await ensureD1Initialized(db);
+    const payload = await cachedCatalogRead(
+      'admin_overview',
+      undefined,
+      async () => {
+        await ensureD1Initialized(db);
 
-    const [
-      prodRes,
-      varAggRes,
-      lowStockRes,
-      revRes,
-      subCountRes,
-      categories,
-      orders,
-      settings,
-    ] = await Promise.all([
-      db
-        .prepare(
-          `SELECT id, slug, title, category_id, status, is_featured, images_json
-           FROM products
-           ORDER BY sales_rank ASC, updated_at DESC`,
-        )
-        .all<ProductSummaryRow>(),
-      db
-        .prepare(
-          `SELECT product_id,
-                  COUNT(*) AS variant_count,
-                  MIN(price_usd_cents) AS min_price,
-                  SUM(CASE WHEN stock_quantity <= 0 THEN 1 ELSE 0 END) AS oos_count,
-                  SUM(CASE WHEN stock_quantity > 0 AND stock_quantity <= 5 THEN 1 ELSE 0 END) AS low_count
-           FROM product_variants
-           GROUP BY product_id`,
-        )
-        .all<VariantGroupRow>(),
-      db
-        .prepare(
-          `SELECT v.id AS variant_id,
-                  v.product_id,
-                  p.title AS product_title,
-                  v.sku,
-                  COALESCE(v.option_label, v.sku) AS option_label,
-                  v.stock_quantity
-           FROM product_variants v
-           JOIN products p ON p.id = v.product_id
-           WHERE v.stock_quantity <= 5
-           ORDER BY v.stock_quantity ASC, p.title ASC
-           LIMIT 15`,
-        )
-        .all<LowStockRow>(),
-      db
-        .prepare(`SELECT * FROM reviews ORDER BY created_at DESC`)
-        .all<ReviewSqlRow>(),
-      db
-        .prepare(
-          `SELECT
-             (SELECT COUNT(*) FROM newsletter_subscribers) AS news_count,
-             (SELECT COUNT(*) FROM back_in_stock_subscriptions) AS bis_count`,
-        )
-        .first<SubCountsRow>(),
-      repo.getCategories(),
-      repo.getOrders(),
-      repo.getSiteSettings(),
-    ]);
+        const [
+          prodRes,
+          varAggRes,
+          lowStockRes,
+          revRes,
+          subCountRes,
+          categories,
+          orders,
+          settings,
+        ] = await Promise.all([
+          db
+            .prepare(
+              `SELECT id, slug, title, category_id, status, is_featured, images_json
+               FROM products
+               ORDER BY sales_rank ASC, updated_at DESC`,
+            )
+            .all<ProductSummaryRow>(),
+          db
+            .prepare(
+              `SELECT product_id,
+                      COUNT(*) AS variant_count,
+                      MIN(price_usd_cents) AS min_price,
+                      SUM(CASE WHEN stock_quantity <= 0 THEN 1 ELSE 0 END) AS oos_count,
+                      SUM(CASE WHEN stock_quantity > 0 AND stock_quantity <= 5 THEN 1 ELSE 0 END) AS low_count
+               FROM product_variants
+               GROUP BY product_id`,
+            )
+            .all<VariantGroupRow>(),
+          db
+            .prepare(
+              `SELECT v.id AS variant_id,
+                      v.product_id,
+                      p.title AS product_title,
+                      v.sku,
+                      COALESCE(v.option_label, v.sku) AS option_label,
+                      v.stock_quantity
+               FROM product_variants v
+               JOIN products p ON p.id = v.product_id
+               WHERE v.stock_quantity <= 5
+               ORDER BY v.stock_quantity ASC, p.title ASC
+               LIMIT 15`,
+            )
+            .all<LowStockRow>(),
+          db
+            .prepare(`SELECT * FROM reviews ORDER BY created_at DESC`)
+            .all<ReviewSqlRow>(),
+          db
+            .prepare(
+              `SELECT
+                 (SELECT COUNT(*) FROM newsletter_subscribers) AS news_count,
+                 (SELECT COUNT(*) FROM back_in_stock_subscriptions) AS bis_count`,
+            )
+            .first<SubCountsRow>(),
+          repo.getCategories(),
+          repo.getOrders(),
+          repo.getSiteSettings(),
+        ]);
 
-    const catSlugById = new Map(categories.map((c) => [c.id, c.slug]));
-    const aggByProduct = new Map(
-      (varAggRes.results ?? []).map((row) => [row.product_id, row]),
-    );
-    const titleById = new Map<string, string>();
+        const catSlugById = new Map(categories.map((c) => [c.id, c.slug]));
+        const aggByProduct = new Map(
+          (varAggRes.results ?? []).map((row) => [row.product_id, row]),
+        );
+        const titleById = new Map<string, string>();
 
-    let activeProducts = 0;
-    let draftProducts = 0;
-    let totalVariants = 0;
-    let lowStockVariants = 0;
-    let outOfStockVariants = 0;
+        let activeProducts = 0;
+        let draftProducts = 0;
+        let totalVariants = 0;
+        let lowStockVariants = 0;
+        let outOfStockVariants = 0;
 
-    const products: AdminProductSummary[] = (prodRes.results ?? []).map((row) => {
-      titleById.set(row.id, row.title);
-      if (row.status === 'active') activeProducts += 1;
-      else draftProducts += 1;
+        const products: AdminProductSummary[] = (prodRes.results ?? []).map((row) => {
+          titleById.set(row.id, row.title);
+          if (row.status === 'active') activeProducts += 1;
+          else draftProducts += 1;
 
-      const agg = aggByProduct.get(row.id);
-      const variantCount = Number(agg?.variant_count ?? 0);
-      const minPriceUsdCents = Number(agg?.min_price ?? 0);
-      const outOfStockCount = Number(agg?.oos_count ?? 0);
-      const lowCount = Number(agg?.low_count ?? 0);
+          const agg = aggByProduct.get(row.id);
+          const variantCount = Number(agg?.variant_count ?? 0);
+          const minPriceUsdCents = Number(agg?.min_price ?? 0);
+          const outOfStockCount = Number(agg?.oos_count ?? 0);
+          const lowCount = Number(agg?.low_count ?? 0);
 
-      totalVariants += variantCount;
-      outOfStockVariants += outOfStockCount;
-      lowStockVariants += lowCount;
+          totalVariants += variantCount;
+          outOfStockVariants += outOfStockCount;
+          lowStockVariants += lowCount;
 
-      const images = safeJson<string[]>(row.images_json, []);
-      return {
-        id: row.id,
-        slug: row.slug,
-        title: row.title,
-        categoryId: row.category_id,
-        categorySlug: catSlugById.get(row.category_id) ?? 'all',
-        status: row.status,
-        isFeatured: Boolean(row.is_featured),
-        primaryImage: images[0] ?? '',
-        imageCount: images.length,
-        variantCount,
-        minPriceUsdCents,
-        outOfStockCount,
-        lowStockVariants: lowCount,
-      };
-    });
+          const images = safeJson<string[]>(row.images_json, []);
+          return {
+            id: row.id,
+            slug: row.slug,
+            title: row.title,
+            categoryId: row.category_id,
+            categorySlug: catSlugById.get(row.category_id) ?? 'all',
+            status: row.status,
+            isFeatured: Boolean(row.is_featured),
+            primaryImage: images[0] ?? '',
+            imageCount: images.length,
+            variantCount,
+            minPriceUsdCents,
+            outOfStockCount,
+            lowStockVariants: lowCount,
+          };
+        });
 
-    const lowStockAlerts: LowStockAlertItem[] = (lowStockRes.results ?? []).map(
-      (r) => ({
-        variantId: r.variant_id,
-        productId: r.product_id,
-        productTitle: r.product_title,
-        sku: r.sku,
-        optionLabel: r.option_label,
-        stockQuantity: Number(r.stock_quantity ?? 0),
-      }),
-    );
+        const lowStockAlerts: LowStockAlertItem[] = (lowStockRes.results ?? []).map(
+          (r) => ({
+            variantId: r.variant_id,
+            productId: r.product_id,
+            productTitle: r.product_title,
+            sku: r.sku,
+            optionLabel: r.option_label,
+            stockQuantity: Number(r.stock_quantity ?? 0),
+          }),
+        );
 
-    const reviews: Array<Review & { productTitle: string }> = (
-      revRes.results ?? []
-    ).map((r) => ({
-      id: r.id,
-      productId: r.product_id,
-      productTitle: titleById.get(r.product_id) ?? r.product_id,
-      authorName: r.author_name,
-      authorRole: r.author_role,
-      rating: Number(r.rating),
-      title: r.title,
-      body: r.body,
-      images: safeJson<string[]>(r.images_json, []),
-      isVerifiedPurchase: Boolean(r.is_verified_purchase),
-      status: r.status,
-      createdAt: r.created_at,
-    }));
+        const reviews: Array<Review & { productTitle: string }> = (
+          revRes.results ?? []
+        ).map((r) => ({
+          id: r.id,
+          productId: r.product_id,
+          productTitle: titleById.get(r.product_id) ?? r.product_id,
+          authorName: r.author_name,
+          authorRole: r.author_role,
+          rating: Number(r.rating),
+          title: r.title,
+          body: r.body,
+          images: safeJson<string[]>(r.images_json, []),
+          isVerifiedPurchase: Boolean(r.is_verified_purchase),
+          status: r.status,
+          createdAt: r.created_at,
+        }));
 
-    const stats: AdminDashboardStats = {
-      activeProducts,
-      draftProducts,
-      totalVariants,
-      lowStockVariants,
-      outOfStockVariants,
-      totalOrders: orders.length,
-      revenueUsdCents: orders
-        .filter((o) => o.paymentStatus === 'paid')
-        .reduce((sum, o) => sum + o.totalCents, 0),
-      pendingReviews: reviews.filter((r) => r.status === 'pending').length,
-      newsletterSubscribers: Number(subCountRes?.news_count ?? 0),
-      backInStockSubscribers: Number(subCountRes?.bis_count ?? 0),
-    };
+        const stats: AdminDashboardStats = {
+          activeProducts,
+          draftProducts,
+          totalVariants,
+          lowStockVariants,
+          outOfStockVariants,
+          totalOrders: orders.length,
+          revenueUsdCents: orders
+            .filter((o) => o.paymentStatus === 'paid')
+            .reduce((sum, o) => sum + o.totalCents, 0),
+          pendingReviews: reviews.filter((r) => r.status === 'pending').length,
+          newsletterSubscribers: Number(subCountRes?.news_count ?? 0),
+          backInStockSubscribers: Number(subCountRes?.bis_count ?? 0),
+        };
 
-    return new Response(
-      JSON.stringify({
-        dataSource: mode,
-        stats,
-        categories,
-        products,
-        lowStockAlerts,
-        orders,
-        reviews,
-        settings,
-      }),
-      {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Cache-Control': 'private, no-store',
-        },
+        return {
+          dataSource: mode,
+          stats,
+          categories,
+          products,
+          lowStockAlerts,
+          orders,
+          reviews,
+          settings,
+        };
       },
+      { l1TtlMs: 60_000, useEdgeAndKv: false, bypassCache },
     );
+
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'private, no-store',
+      },
+    });
   }
 
   // Mock fallback

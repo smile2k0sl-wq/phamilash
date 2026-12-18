@@ -1,4 +1,12 @@
 import { defineMiddleware } from 'astro:middleware';
+import { getCloudflareEdgeCache } from './lib/cache/catalog-cache';
+import {
+  isPrivateNoStorePath,
+  isPublicCacheableStorefrontRequest,
+  PRIVATE_NO_STORE_CACHE_CONTROL,
+  PUBLIC_HTML_CACHE_CONTROL,
+  PUBLIC_HTML_CDN_CACHE_CONTROL,
+} from './lib/cache/edge-headers';
 import { getWorkerEnv } from './lib/env';
 import {
   ADMIN_SESSION_COOKIE,
@@ -81,8 +89,62 @@ export const onRequest = defineMiddleware(async ({ request, url }, next) => {
     url.pathname.startsWith('/mi-tam') || url.pathname.startsWith('/api/admin');
 
   if (!isAdminPath || url.pathname === '/api/admin/auth') {
+    const canEdgeCacheHtml =
+      !isLocalHost(url.hostname) &&
+      isPublicCacheableStorefrontRequest(request, url);
+    const edgeCache = canEdgeCacheHtml ? getCloudflareEdgeCache() : null;
+    const htmlCacheKey = edgeCache
+      ? new Request(`${url.origin}${url.pathname}${url.search}`, { method: 'GET' })
+      : null;
+
+    if (edgeCache && htmlCacheKey && request.method === 'GET') {
+      try {
+        const cachedHtml = await edgeCache.match(htmlCacheKey);
+        if (cachedHtml) {
+          return applySecurityHeaders(cachedHtml, url, env);
+        }
+      } catch {
+        // Ignore Edge Cache lookup errors and render fresh
+      }
+    }
+
     const res = await next();
-    return applySecurityHeaders(res, url, env);
+    const secured = applySecurityHeaders(res, url, env);
+
+    if (canEdgeCacheHtml && secured.status === 200) {
+      const contentType = secured.headers.get('content-type') ?? '';
+      if (contentType.includes('text/html')) {
+        const headers = new Headers(secured.headers);
+        headers.set('Cache-Control', PUBLIC_HTML_CACHE_CONTROL);
+        headers.set('CDN-Cache-Control', PUBLIC_HTML_CDN_CACHE_CONTROL);
+        const cacheableRes = new Response(secured.body, {
+          status: secured.status,
+          statusText: secured.statusText,
+          headers,
+        });
+        if (edgeCache && htmlCacheKey && request.method === 'GET') {
+          try {
+            await edgeCache.put(htmlCacheKey, cacheableRes.clone());
+          } catch {
+            // Ignore Edge Cache write errors
+          }
+        }
+        return cacheableRes;
+      }
+    } else if (
+      isPrivateNoStorePath(url.pathname) &&
+      !secured.headers.has('Cache-Control')
+    ) {
+      const headers = new Headers(secured.headers);
+      headers.set('Cache-Control', PRIVATE_NO_STORE_CACHE_CONTROL);
+      return new Response(secured.body, {
+        status: secured.status,
+        statusText: secured.statusText,
+        headers,
+      });
+    }
+
+    return secured;
   }
 
   const cfAccessEmail = request.headers.get('Cf-Access-Authenticated-User-Email');
