@@ -100,7 +100,7 @@ describe('buildProductGroupJsonLd', () => {
   it('builds a ProductGroup with brand and group id', () => {
     expect(group['@type']).toBe('ProductGroup');
     expect(group.productGroupID).toBe('sg-premade-volume-fans');
-    expect(group.brand).toEqual({ '@type': 'Brand', name: 'Phamilash' });
+    expect(group.brand).toEqual({ '@type': 'Brand', name: 'Phami Lash' });
     expect(group.name).toBe(product.title);
   });
 
@@ -179,7 +179,7 @@ describe('buildOrganizationJsonLd', () => {
   it('uses LEGAL_ENTITY data', () => {
     const org = buildOrganizationJsonLd(SITE) as any;
     expect(org['@type']).toBe('Organization');
-    expect(org.name).toBe('Phamilash');
+    expect(org.name).toBe('Phami Lash');
     expect(org.url).toBe('https://phamilash.com/');
     expect(org.email).toBe(LEGAL_ENTITY.supportEmail);
     expect(org.telephone).toBe(LEGAL_ENTITY.hotlineInternational);
@@ -233,7 +233,7 @@ describe('buildArticleJsonLd', () => {
         title: 'Anime Sets',
         excerpt: 'Map anime sets.',
         publishedAt: '2026-11-21',
-        author: 'Phamilash Studio Lab',
+        author: 'Phami Lash Studio Lab',
         category: 'Lash Mapping',
       },
       SITE,
@@ -241,11 +241,11 @@ describe('buildArticleJsonLd', () => {
     expect(article['@type']).toBe('BlogPosting');
     expect(article.headline).toBe('Anime Sets');
     expect(article.datePublished).toBe('2026-11-21');
-    expect(article.author.name).toBe('Phamilash Studio Lab');
+    expect(article.author.name).toBe('Phami Lash Studio Lab');
     expect(article.mainEntityOfPage['@id']).toBe(
       'https://phamilash.com/blogs/news/anime-sets',
     );
-    expect(article.publisher.name).toBe('Phamilash');
+    expect(article.publisher.name).toBe('Phami Lash');
   });
 });
 

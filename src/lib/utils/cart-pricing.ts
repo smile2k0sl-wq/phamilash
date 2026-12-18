@@ -56,6 +56,7 @@ export async function calculateServerCart(
     displayCurrency?: CurrencyCode;
     countryIso2?: string;
     shippingZonesOverride?: Record<ShippingZoneId, ShippingZoneConfig>;
+    shippingMethod?: 'standard' | 'express' | 'pickup';
   } = {},
 ): Promise<ServerCartCalculation> {
   const displayCurrency = options.displayCurrency ?? 'USD';
@@ -128,11 +129,13 @@ export async function calculateServerCart(
   );
 
   const shippingUsdCents =
-    lines.length === 0
+    lines.length === 0 || options.shippingMethod === 'pickup'
       ? 0
-      : freeShippingProgress.unlocked
-        ? 0
-        : freeShippingProgress.zone.standardRateUsdCents;
+      : options.shippingMethod === 'express'
+        ? freeShippingProgress.zone.expressRateUsdCents
+        : freeShippingProgress.unlocked
+          ? 0
+          : freeShippingProgress.zone.standardRateUsdCents;
 
   const totalUsdCents = discountedSubtotalCents + shippingUsdCents;
 

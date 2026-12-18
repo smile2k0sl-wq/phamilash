@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Image as ImageIcon, Plus } from 'lucide-react';
+import { Check, Heart, Image as ImageIcon, Plus } from 'lucide-react';
 import type { Product } from '../../lib/types';
 import {
   calculateSavePercent,
@@ -13,11 +13,12 @@ interface Props {
 }
 
 export default function SmartProductCard({ product, siblingCount }: Props) {
-  const { market } = useStorefront();
+  const { market, favorites } = useStorefront();
   const [justAdded, setJustAdded] = useState(false);
   const activeVariants = product.variants.filter((v) => v.isActive);
   const firstVariant = activeVariants[0];
   const isSingleVariant = activeVariants.length <= 1;
+  const isSaved = favorites.some((f) => f.slug === product.slug);
 
   const minPriceCents = activeVariants.length
     ? Math.min(...activeVariants.map((v) => v.priceUsdCents))
@@ -38,6 +39,7 @@ export default function SmartProductCard({ product, siblingCount }: Props) {
       <div className="relative aspect-square overflow-hidden rounded-b-2xl bg-[var(--color-media-frame)]">
         <a
           href={`/products/${product.slug}`}
+          draggable={false}
           className="flex h-full w-full items-center justify-center"
         >
           {product.images[0] ? (
@@ -46,6 +48,7 @@ export default function SmartProductCard({ product, siblingCount }: Props) {
                 src={product.images[0]}
                 alt={product.title}
                 loading="lazy"
+                draggable={false}
                 className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] group-hover:opacity-0"
               />
               {product.images[1] && (
@@ -53,6 +56,7 @@ export default function SmartProductCard({ product, siblingCount }: Props) {
                   src={product.images[1]}
                   alt={`${product.title} alternate view`}
                   loading="lazy"
+                  draggable={false}
                   className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:scale-[1.03] group-hover:opacity-100"
                 />
               )}
@@ -85,6 +89,33 @@ export default function SmartProductCard({ product, siblingCount }: Props) {
             </span>
           )}
         </div>
+
+        {/* Top-Right Studio Favorite / Rebuy Heart */}
+        {firstVariant && (
+          <button
+            type="button"
+            aria-label={isSaved ? 'Remove from saved trays' : 'Save tray for quick reorder'}
+            title={isSaved ? 'Saved in Studio Favorites' : 'Save for quick reorder'}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              storefrontStore.toggleFavorite({
+                slug: product.slug,
+                title: product.title,
+                priceUsdCents: minPriceCents,
+                defaultVariantId: firstVariant.id,
+                image: product.images[0],
+              });
+            }}
+            className={`absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full border shadow-xs backdrop-blur-xs transition ${
+              isSaved
+                ? 'border-[var(--color-brand-rose)] bg-[var(--color-brand-rose)] text-white'
+                : 'border-white/70 bg-white/85 text-[var(--color-ink)] hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]'
+            }`}
+          >
+            <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+          </button>
+        )}
       </div>
 
       {/* Centered Editorial Info Stack */}

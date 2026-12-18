@@ -31,12 +31,12 @@ export interface StoreSiteSettings {
 }
 
 export const DEFAULT_BRAND_THEME: BrandThemeSetting = {
-  brandName: 'PHAMILASH',
+  brandName: 'PHAMI LASH',
   announcementPrefix: 'Worldwide Express Available',
   chromeBg: '#22201f',
-  announcementBg: '#9e4861',
-  btnPrimaryBg: '#b05772',
-  saleAccent: '#b05772',
+  announcementBg: '#752b44',
+  btnPrimaryBg: '#8f3855',
+  saleAccent: '#8f3855',
   borderRadiusPx: 10,
 };
 

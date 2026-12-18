@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react';
-import { Bell, Minus, Plus, ShoppingBag, Tag } from 'lucide-react';
+import { Bell, ShoppingBag, Tag } from 'lucide-react';
+import QuantityInput from '../storefront/QuantityInput';
 import type { Product, ProductVariant } from '../../lib/types';
 import {
   formatMoneyFromUsdCents,
   getTieredDiscountForQuantity,
 } from '../../lib/utils/currency';
+import {
+  sortCurls,
+  sortDimensions,
+  sortLengths,
+} from '../../lib/utils/variant-matrix';
 import { storefrontStore, useStorefront } from '../../lib/store/storefront-store';
 
 interface Props {
@@ -21,27 +27,33 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
 
   const dimensions = useMemo(
     () =>
-      Array.from(
-        new Set(
-          activeVariants.map((v) => v.dimension).filter((d): d is string => Boolean(d)),
+      sortDimensions(
+        Array.from(
+          new Set(
+            activeVariants.map((v) => v.dimension).filter((d): d is string => Boolean(d)),
+          ),
         ),
       ),
     [activeVariants],
   );
   const curls = useMemo(
     () =>
-      Array.from(
-        new Set(
-          activeVariants.map((v) => v.curl).filter((c): c is string => Boolean(c)),
+      sortCurls(
+        Array.from(
+          new Set(
+            activeVariants.map((v) => v.curl).filter((c): c is string => Boolean(c)),
+          ),
         ),
       ),
     [activeVariants],
   );
   const lengths = useMemo(
     () =>
-      Array.from(
-        new Set(
-          activeVariants.map((v) => v.length).filter((l): l is string => Boolean(l)),
+      sortLengths(
+        Array.from(
+          new Set(
+            activeVariants.map((v) => v.length).filter((l): l is string => Boolean(l)),
+          ),
         ),
       ),
     [activeVariants],
@@ -61,7 +73,7 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
   }, [activeVariants]);
 
   const setQty = (variantId: string, nextQty: number, maxStock: number) => {
-    const clamped = Math.max(0, Math.min(maxStock, Math.min(99, nextQty)));
+    const clamped = Math.max(0, Math.min(maxStock, Math.min(999, nextQty)));
     setQuantities((prev) => {
       if (clamped === 0) {
         const copy = { ...prev };
@@ -109,7 +121,7 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
 
   return (
     <div data-testid="matrix-bulk-order" className="space-y-4">
-      <div className="border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3 text-xs text-[var(--color-muted)]">
+      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3.5 text-xs text-[var(--color-muted)]">
         <strong className="font-semibold text-[var(--color-ink)]">
           Quick Salon Matrix Order:
         </strong>{' '}
@@ -131,10 +143,10 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
                 key={dim}
                 type="button"
                 onClick={() => setActiveDimension(dim)}
-                className={`border px-3 py-1.5 text-xs font-medium transition ${
+                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                   activeDimension === dim
                     ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
-                    : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
+                    : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)]'
                 }`}
               >
                 {dim}
@@ -145,7 +157,7 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
       )}
 
       {/* Matrix Table: Lengths (rows) x Curls (columns) */}
-      <div className="overflow-x-auto border border-[var(--color-border)]">
+      <div className="overflow-x-auto rounded-2xl border border-[var(--color-border)]">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)]">
@@ -198,7 +210,7 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
                               optionLabel: variant.optionLabel ?? variant.sku,
                             })
                           }
-                          className="inline-flex items-center gap-1 border border-dashed border-[var(--color-danger)] px-2 py-1 text-[10px] font-medium text-[var(--color-danger)] hover:bg-red-50"
+                          className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--color-danger)] px-2.5 py-1 text-[10px] font-medium text-[var(--color-danger)] hover:bg-red-50"
                         >
                           <Bell className="h-3 w-3" />
                           Notify
@@ -210,27 +222,17 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
                   const qty = quantities[variant.id] ?? 0;
                   return (
                     <td key={curl} className="px-2 py-2 text-center">
-                      <div className="mx-auto inline-flex items-center border border-[var(--color-border-strong)] bg-white">
-                        <button
-                          type="button"
-                          aria-label={`Decrease ${variant.sku}`}
-                          onClick={() => setQty(variant.id, qty - 1, liveStock)}
-                          className="flex h-7 w-6 items-center justify-center hover:bg-[var(--color-surface-alt)]"
-                        >
-                          <Minus className="h-2.5 w-2.5" />
-                        </button>
-                        <span className="w-6 text-center text-xs font-semibold">
-                          {qty}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={`Increase ${variant.sku}`}
-                          onClick={() => setQty(variant.id, qty + 1, liveStock)}
-                          className="flex h-7 w-6 items-center justify-center hover:bg-[var(--color-surface-alt)]"
-                        >
-                          <Plus className="h-2.5 w-2.5" />
-                        </button>
-                      </div>
+                      <QuantityInput
+                        size="sm"
+                        min={0}
+                        max={Math.min(999, liveStock)}
+                        value={qty}
+                        onChange={(next) => setQty(variant.id, next, liveStock)}
+                        decreaseLabel={`Decrease ${variant.sku}`}
+                        increaseLabel={`Increase ${variant.sku}`}
+                        inputLabel={`Quantity for ${variant.sku}`}
+                        className="mx-auto overflow-hidden rounded-lg border border-[var(--color-border-strong)] bg-white"
+                      />
                     </td>
                   );
                 })}
@@ -241,14 +243,14 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
       </div>
 
       {/* Live Bulk Summary & One-Click Add */}
-      <div className="border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-4">
+      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div>
             <span className="font-semibold text-[var(--color-ink)]">
               {summary.totalCount} {summary.totalCount === 1 ? 'tray' : 'trays'} selected
             </span>
             {summary.tiered.activeRule && (
-              <span className="ml-2 inline-flex items-center gap-1 bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-900 uppercase">
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-900 uppercase">
                 <Tag className="h-3 w-3" />
                 {summary.tiered.activeRule.label}
               </span>
@@ -271,7 +273,7 @@ export default function MatrixBulkOrder({ product, stockMap }: Props) {
           disabled={summary.totalCount === 0}
           onClick={handleBulkAdd}
           data-testid="matrix-bulk-add-btn"
-          className="mt-3 flex h-12 w-full items-center justify-center gap-2 bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="focal-btn mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase transition hover:bg-[var(--color-brand-rose-hover)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ShoppingBag className="h-4 w-4" />
           <span>

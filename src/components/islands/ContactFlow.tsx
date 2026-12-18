@@ -84,7 +84,7 @@ export default function ContactFlow() {
           className="mt-7 inline-flex h-12 items-center justify-center gap-2 bg-[var(--color-btn-primary-bg)] px-9 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90"
         >
           <span>Get Started</span>
-          <ArrowRight className="h-4 w-4" />
+          <ArrowRight className="phm-arrow h-4 w-4" />
         </button>
       </div>
     );
@@ -153,7 +153,7 @@ export default function ContactFlow() {
                   {b.desc}
                 </p>
                 <span className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold tracking-[0.12em] uppercase">
-                  Select <ArrowRight className="h-3 w-3" />
+                  Select <ArrowRight className="phm-arrow h-3 w-3" />
                 </span>
               </button>
             );
@@ -198,7 +198,7 @@ export default function ContactFlow() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="artist@yourstudio.com"
-            className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
+            className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white pr-9 pl-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
           />
         </div>
 
@@ -231,7 +231,7 @@ export default function ContactFlow() {
                 value={studioName}
                 onChange={(e) => setStudioName(e.target.value)}
                 placeholder="Luxe Lash Studio"
-                className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
+                className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white pr-9 pl-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
               />
             </div>
             <div>
@@ -241,7 +241,7 @@ export default function ContactFlow() {
               <select
                 value={monthlyVolume}
                 onChange={(e) => setMonthlyVolume(e.target.value)}
-                className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
+                className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white pr-9 pl-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
               >
                 <option value="20-50 trays/month">20–50 trays / month</option>
                 <option value="50-100 trays/month">50–100 trays / month</option>
@@ -264,13 +264,13 @@ export default function ContactFlow() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Share your questions or specifications..."
-            className="mt-1 w-full border border-[var(--color-border-strong)] p-3.5 text-sm focus:border-[var(--color-ink)] focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-[var(--color-border-strong)] bg-white p-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
-          className="h-12 w-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90"
+          className="focal-btn h-12 w-full rounded-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
         >
           Submit Inquiry
         </button>

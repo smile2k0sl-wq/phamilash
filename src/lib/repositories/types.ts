@@ -131,6 +131,10 @@ export interface CommerceRepository {
   getProducts(): Promise<Product[]>;
   getAllProductsAdmin(): Promise<Product[]>;
   getFeaturedProducts(limit?: number): Promise<Product[]>;
+  getProductsByCategorySlugs(
+    slugs: string[],
+    limitPerCategory?: number,
+  ): Promise<Record<string, Product[]>>;
   getProductBySlug(slug: string): Promise<Product | null>;
   getSiblingProducts(siblingGroupId: string): Promise<SiblingProductLink[]>;
 

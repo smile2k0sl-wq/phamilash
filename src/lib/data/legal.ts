@@ -1,5 +1,5 @@
 export const LEGAL_ENTITY = {
-  brandName: 'Phamilash',
+  brandName: 'Phami Lash',
   legalNameEn: 'HO KINH DOANH LONG MI SAI GON (Long Mi Sai Gon Household Business)',
   taxId: '8525785592-001',
   registrationNumber: '41M8053841',

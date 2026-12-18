@@ -1,6 +1,7 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import { CheckCircle2, Package, Truck } from 'lucide-react';
+import { CheckCircle2, Package, RotateCcw, Truck } from 'lucide-react';
 import type { AdminOrder } from '../../lib/repositories/types';
+import { storefrontStore } from '../../lib/store/storefront-store';
 
 export default function TrackOrderClient() {
   const [orderNumber, setOrderNumber] = useState('PHM-2026-8842');
@@ -79,7 +80,7 @@ export default function TrackOrderClient() {
 
       <form
         onSubmit={handleLookup}
-        className="mt-8 border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-6"
+        className="mt-8 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-6 shadow-[var(--shadow-sm)]"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -91,7 +92,7 @@ export default function TrackOrderClient() {
               required
               value={orderNumber}
               onChange={(e) => setOrderNumber(e.target.value)}
-              className="mt-1 h-12 w-full border border-[var(--color-border-strong)] bg-white px-3.5 text-sm uppercase focus:border-[var(--color-ink)] focus:outline-none"
+              className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm uppercase focus:border-[var(--color-brand-rose)] focus:outline-none"
             />
           </div>
           <div>
@@ -103,14 +104,14 @@ export default function TrackOrderClient() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 h-12 w-full border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-ink)] focus:outline-none"
+              className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
             />
           </div>
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="mt-4 h-12 w-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90 disabled:opacity-50"
+          className="focal-btn mt-4 h-12 w-full rounded-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)] disabled:opacity-50"
         >
           {loading ? 'Looking up order...' : 'Track Order'}
         </button>
@@ -122,7 +123,7 @@ export default function TrackOrderClient() {
       {order && (
         <div
           data-testid="order-tracking-result"
-          className="mt-8 border border-[var(--color-border)] bg-white p-6"
+          className="mt-8 rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-4">
             <div>
@@ -188,6 +189,22 @@ export default function TrackOrderClient() {
                   </li>
                 ))}
               </ul>
+              <button
+                type="button"
+                onClick={() =>
+                  storefrontStore.addManyItems(
+                    order.items.map((item) => ({
+                      variantId: item.variantId,
+                      quantity: item.quantity,
+                    })),
+                    true,
+                  )
+                }
+                className="focal-btn mt-4 inline-flex h-10 items-center gap-2 rounded-full border border-[var(--color-brand-rose)] bg-[var(--color-canvas-blush)] px-5 text-xs font-semibold tracking-[0.1em] text-[var(--color-brand-rose)] uppercase hover:bg-[var(--color-brand-rose)] hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Buy Again (Reorder All Items)
+              </button>
             </div>
           )}
         </div>

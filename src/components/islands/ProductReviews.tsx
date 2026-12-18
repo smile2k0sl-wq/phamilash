@@ -96,10 +96,10 @@ export default function ProductReviews({
     <section
       id="reviews"
       data-testid="pdp-reviews-section"
-      className="border-t border-[var(--color-border)] bg-[var(--color-surface-alt)] py-14 lg:py-16"
+      className="border-t border-[var(--color-border)] bg-[var(--color-surface-alt)] py-9 sm:py-12 lg:py-16"
     >
-      <div className="mx-auto max-w-[var(--container-max)] px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-6 border-b border-[var(--color-border)] pb-8 lg:flex-row lg:items-center">
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-border)] pb-6 lg:pb-8">
           {/* Overall Score */}
           <div className="flex items-center gap-6">
             <div>
@@ -129,9 +129,9 @@ export default function ProductReviews({
                   className="flex w-full items-center gap-2 text-xs hover:opacity-80"
                 >
                   <span className="w-8 text-left font-medium">{row.stars}★</span>
-                  <div className="h-2 flex-1 bg-[var(--color-border)]">
+                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--color-border)]">
                     <div
-                      className="h-full bg-[var(--color-star)]"
+                      className="h-full rounded-full bg-[var(--color-star)]"
                       style={{ width: `${row.percent}%` }}
                     />
                   </div>
@@ -146,9 +146,9 @@ export default function ProductReviews({
           <button
             type="button"
             onClick={() => setFormOpen((v) => !v)}
-            className="h-11 bg-[var(--color-btn-primary-bg)] px-7 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:opacity-90"
+            className="focal-btn h-10 shrink-0 rounded-full bg-[var(--color-btn-primary-bg)] px-5 text-[11px] font-semibold tracking-[0.12em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)] sm:h-11 sm:px-7 sm:text-xs"
           >
-            {formOpen ? 'Close Review Form' : 'Write a Review'}
+            {formOpen ? 'Close Form' : 'Write a Review'}
           </button>
         </div>
 
@@ -156,7 +156,7 @@ export default function ProductReviews({
         {formOpen && (
           <form
             onSubmit={handleReviewSubmit}
-            className="mt-6 border border-[var(--color-border-strong)] bg-white p-6"
+            className="mt-6 rounded-2xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)]"
           >
             <h3 className="text-xs font-semibold tracking-[0.14em] uppercase">
               Reviewing: {productTitle}
@@ -172,7 +172,7 @@ export default function ProductReviews({
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
                   placeholder="e.g. Jessica L."
-                  className="mt-1 h-10 w-full border border-[var(--color-border-strong)] px-3 text-xs focus:border-[var(--color-ink)] focus:outline-none"
+                  className="mt-1 h-11 w-full rounded-lg border border-[var(--color-border-strong)] px-3.5 text-xs focus:border-[var(--color-brand-rose)] focus:outline-none"
                 />
               </div>
               <div>
@@ -208,7 +208,7 @@ export default function ProductReviews({
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Summarize your experience"
-                className="mt-1 h-10 w-full border border-[var(--color-border-strong)] px-3 text-xs focus:border-[var(--color-ink)] focus:outline-none"
+                className="mt-1 h-11 w-full rounded-lg border border-[var(--color-border-strong)] px-3.5 text-xs focus:border-[var(--color-brand-rose)] focus:outline-none"
               />
             </div>
             <div className="mt-4">
@@ -221,12 +221,12 @@ export default function ProductReviews({
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder="Share curl accuracy, retention, fan base quality..."
-                className="mt-1 w-full border border-[var(--color-border-strong)] p-3 text-xs focus:border-[var(--color-ink)] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-[var(--color-border-strong)] p-3.5 text-xs focus:border-[var(--color-brand-rose)] focus:outline-none"
               />
             </div>
             <button
               type="submit"
-              className="mt-4 h-11 bg-[var(--color-btn-primary-bg)] px-6 text-xs font-semibold tracking-[0.14em] text-white uppercase"
+              className="focal-btn mt-4 h-11 rounded-full bg-[var(--color-btn-primary-bg)] px-7 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
             >
               Submit Review
             </button>
@@ -234,22 +234,22 @@ export default function ProductReviews({
         )}
 
         {submitted && (
-          <div className="mt-4 flex items-center gap-2 border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>Thank you! Your review has been saved to D1 and is awaiting approval in /admin.</span>
+            <span>Thank you! Your review has been submitted and is awaiting moderation.</span>
           </div>
         )}
 
-        {/* Filter & Search Bar */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-1.5">
+        {/* Filter & Search Bar (Search + Sort locked on ONE row on mobile!) */}
+        <div className="mt-5 flex flex-col gap-3 lg:mt-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
               type="button"
               onClick={() => setStarFilter(null)}
-              className={`border px-3 py-1.5 text-xs ${
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs transition ${
                 starFilter === null
                   ? 'border-[var(--color-ink)] bg-[var(--color-ink)] font-semibold text-white'
-                  : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)]'
+                  : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)]'
               }`}
             >
               All ratings
@@ -259,10 +259,10 @@ export default function ProductReviews({
                 key={s}
                 type="button"
                 onClick={() => setStarFilter((curr) => (curr === s ? null : s))}
-                className={`border px-2.5 py-1.5 text-xs ${
+                className={`shrink-0 rounded-full border px-2.5 py-1.5 text-xs transition ${
                   starFilter === s
                     ? 'border-[var(--color-ink)] bg-[var(--color-ink)] font-semibold text-white'
-                    : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)]'
+                    : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)]'
                 }`}
               >
                 {s}★
@@ -270,15 +270,15 @@ export default function ProductReviews({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-[var(--color-muted)]" />
+          <div className="flex w-full items-center gap-2 lg:w-auto">
+            <div className="relative flex min-w-0 flex-1 items-center lg:w-56 lg:flex-none">
+              <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--color-muted)]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search reviews..."
-                className="h-9 border border-[var(--color-border-strong)] bg-white pr-3 pl-8 text-xs focus:border-[var(--color-ink)] focus:outline-none"
+                className="h-10 w-full rounded-lg border border-[var(--color-border-strong)] bg-white pr-3 pl-9 text-xs focus:border-[var(--color-brand-rose)] focus:outline-none"
               />
             </div>
 
@@ -288,7 +288,7 @@ export default function ProductReviews({
                 setSortBy(e.target.value as 'recent' | 'highest' | 'lowest')
               }
               aria-label="Sort reviews"
-              className="h-9 border border-[var(--color-border-strong)] bg-white px-3 text-xs focus:border-[var(--color-ink)] focus:outline-none"
+              className="h-10 w-[134px] shrink-0 rounded-lg border border-[var(--color-border-strong)] bg-white pr-8 pl-3 text-xs focus:border-[var(--color-brand-rose)] focus:outline-none sm:w-[152px]"
             >
               <option value="recent">Most recent</option>
               <option value="highest">Highest rating</option>
@@ -300,14 +300,14 @@ export default function ProductReviews({
         {/* Review Cards */}
         <div className="mt-6 space-y-4">
           {filteredReviews.length === 0 ? (
-            <div className="border border-[var(--color-border)] bg-white p-8 text-center text-xs text-[var(--color-muted)]">
+            <div className="rounded-2xl border border-[var(--color-border)] bg-white p-8 text-center text-xs text-[var(--color-muted)]">
               No reviews match this filter yet.
             </div>
           ) : (
             filteredReviews.map((rev) => (
               <article
                 key={rev.id}
-                className="border border-[var(--color-border)] bg-white p-5"
+                className="rounded-2xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-sm)]"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -319,7 +319,7 @@ export default function ProductReviews({
                       {rev.authorName}
                     </span>
                     {rev.isVerifiedPurchase && (
-                      <span className="inline-flex items-center gap-1 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-success)] uppercase">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-[var(--color-success)] uppercase">
                         <CheckCircle2 className="h-3 w-3" />
                         Verified Buyer
                       </span>

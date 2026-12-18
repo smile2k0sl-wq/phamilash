@@ -4,7 +4,7 @@ excerpt: "Step-by-step curl mixing, spike placement, and length transitions for 
 category: "Lash Mapping"
 publishedAt: "2026-11-21"
 readTimeMinutes: 6
-author: "Phamilash Studio Lab"
+author: "Phami Lash Studio Lab"
 ---
 
 ## The Secret to Clean Anime & Manga Lash Sets

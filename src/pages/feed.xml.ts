@@ -33,7 +33,7 @@ export const GET: APIRoute = async ({ url }) => {
       <title>${escapeXml(title)}</title>
       <description>${escapeXml(product.description)}</description>
       <link>${escapeXml(link)}</link>
-      <g:brand>Phamilash</g:brand>
+      <g:brand>Phami Lash</g:brand>
       <g:condition>new</g:condition>
       <g:availability>${availability}</g:availability>
       <g:price>${priceUsd} USD</g:price>
@@ -45,7 +45,7 @@ export const GET: APIRoute = async ({ url }) => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
   <channel>
-    <title>Phamilash Global Product Feed</title>
+    <title>Phami Lash Global Product Feed</title>
     <link>${escapeXml(origin)}</link>
     <description>Professional eyelash extension supplies (USD base pricing)</description>
 ${itemsXml.join('\n')}

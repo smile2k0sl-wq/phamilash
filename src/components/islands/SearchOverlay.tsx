@@ -21,13 +21,16 @@ export default function SearchOverlay() {
 
   useEffect(() => {
     if (!isSearchOpen) return;
-    const t = setTimeout(() => inputRef.current?.focus(), 40);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const t = setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 40);
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') storefrontStore.closeSearch();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
       clearTimeout(t);
+      document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [isSearchOpen]);
@@ -131,7 +134,7 @@ export default function SearchOverlay() {
                     key={term}
                     type="button"
                     onClick={() => setQuery(term)}
-                    className="border border-[var(--color-border)] px-3 py-1 text-xs font-normal text-[var(--color-ink)] transition hover:border-[var(--color-ink)]"
+                    className="rounded-full border border-[var(--color-border)] px-3.5 py-1 text-xs font-normal text-[var(--color-ink)] transition hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
                   >
                     {term}
                   </button>
@@ -142,7 +145,7 @@ export default function SearchOverlay() {
 
           {/* Live 3-Group Predictive Search Results */}
           {hasQuery && (
-            <div className="mt-6 max-h-[70vh] overflow-y-auto">
+            <div className="mt-6 max-h-[68dvh] overflow-y-auto overscroll-contain">
               {loading && !results ? (
                 <div className="py-8 text-center text-xs tracking-[0.12em] text-[var(--color-muted)] uppercase">
                   Searching catalog...
@@ -174,9 +177,9 @@ export default function SearchOverlay() {
                               key={product.id}
                               href={`/products/${product.slug}`}
                               onClick={() => storefrontStore.closeSearch()}
-                              className="group flex items-center gap-3 border border-transparent p-2 transition hover:border-[var(--color-border)] hover:bg-[var(--color-surface-alt)]"
+                              className="group flex items-center gap-3 rounded-xl border border-transparent p-2 transition hover:border-[var(--color-border)] hover:bg-[var(--color-surface-alt)]"
                             >
-                              <div className="flex h-16 w-16 shrink-0 items-center justify-center bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
+                              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
                                 {product.images[0] ? (
                                   <img
                                     src={product.images[0]}
@@ -224,7 +227,7 @@ export default function SearchOverlay() {
                                 className="flex items-center justify-between py-1 text-xs font-medium text-[var(--color-ink)] hover:underline"
                               >
                                 <span>{col.name}</span>
-                                <ArrowRight className="h-3.5 w-3.5 opacity-60" />
+                                <ArrowRight className="phm-arrow h-3.5 w-3.5 opacity-60" />
                               </a>
                             </li>
                           ))}
@@ -265,10 +268,10 @@ export default function SearchOverlay() {
                 <a
                   href={`/search?q=${encodeURIComponent(query.trim())}`}
                   onClick={() => storefrontStore.closeSearch()}
-                  className="inline-flex items-center gap-2 bg-[var(--color-btn-primary-bg)] px-6 py-2.5 text-xs font-semibold tracking-[0.14em] text-white uppercase transition hover:opacity-90"
+                  className="focal-btn inline-flex items-center gap-2 rounded-full bg-[var(--color-btn-primary-bg)] px-6 py-2.5 text-xs font-semibold tracking-[0.14em] text-white uppercase transition hover:bg-[var(--color-brand-rose-hover)]"
                 >
                   View all results for &ldquo;{query.trim()}&rdquo;
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="phm-arrow h-3.5 w-3.5" />
                 </a>
               </div>
             </div>

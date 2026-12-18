@@ -2,17 +2,21 @@ import { useEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } 
 import {
   ArrowRight,
   CheckCircle2,
+  Heart,
+  Image as ImageIcon,
   KeyRound,
   LogOut,
   Mail,
   Package,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Truck,
 } from 'lucide-react';
 import type { AdminOrder } from '../../lib/repositories/types';
 import { formatMoneyFromUsdCents } from '../../lib/utils/currency';
-import { useStorefront } from '../../lib/store/storefront-store';
+import { storefrontStore, useStorefront } from '../../lib/store/storefront-store';
 
 type AuthMode = 'otp' | 'password' | 'guest';
 
@@ -26,7 +30,7 @@ interface AccountSession {
 const SESSION_KEY = 'phamilash_customer_session_v1';
 
 export default function AccountPortalClient() {
-  const { market } = useStorefront();
+  const { market, favorites } = useStorefront();
   const [session, setSession] = useState<AccountSession | null>(null);
   const [mode, setMode] = useState<AuthMode>('otp');
 
@@ -194,7 +198,7 @@ export default function AccountPortalClient() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[10px] font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase shadow-xs">
               <Sparkles className="h-3 w-3" />
-              PHAMILASH STUDIO MEMBER · {session.provider.toUpperCase()}
+              PHAMI LASH STUDIO MEMBER · {session.provider.toUpperCase()}
             </span>
             <h1 className="mt-3 text-2xl font-semibold tracking-[0.06em] uppercase sm:text-3xl">
               Welcome back, {session.name}
@@ -259,7 +263,7 @@ export default function AccountPortalClient() {
               href="/collections/all"
               className="text-xs font-semibold text-[var(--color-brand-rose)] underline"
             >
-              Shop New Restock →
+              Shop New Restock <span className="phm-arrow">→</span>
             </a>
           </div>
 
@@ -312,6 +316,105 @@ export default function AccountPortalClient() {
                         {order.trackingNumber}
                       </span>
                     )}
+                    {order.items.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          storefrontStore.addManyItems(
+                            order.items.map((item) => ({
+                              variantId: item.variantId,
+                              quantity: item.quantity,
+                            })),
+                            true,
+                          )
+                        }
+                        className="focal-btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--color-brand-rose)] bg-white px-3.5 text-[11px] font-semibold text-[var(--color-brand-rose)] transition hover:bg-[var(--color-brand-rose)] hover:text-white"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Buy Again
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Saved Studio Trays (1-Click Reorder Wishlist) */}
+        <div
+          id="saved"
+          className="mt-8 rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-sm)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] pb-4">
+            <h2 className="flex items-center gap-2 text-sm font-semibold tracking-[0.12em] uppercase">
+              <Heart className="h-4 w-4 fill-current text-[var(--color-brand-rose)]" />
+              Saved Studio Trays ({favorites.length})
+            </h2>
+            {favorites.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  storefrontStore.addManyItems(
+                    favorites.map((f) => ({ variantId: f.defaultVariantId, quantity: 1 })),
+                    true,
+                  )
+                }
+                className="focal-btn inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--color-btn-primary-bg)] px-4 text-[11px] font-semibold tracking-[0.1em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reorder All Saved ({favorites.length})
+              </button>
+            )}
+          </div>
+
+          {favorites.length === 0 ? (
+            <p className="py-8 text-center text-xs font-light text-[var(--color-muted)]">
+              Tap the heart icon on any lash tray or tweezer to save your go-to studio supplies for
+              1-click monthly restocks.
+            </p>
+          ) : (
+            <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {favorites.map((fav) => (
+                <div
+                  key={fav.slug}
+                  className="flex flex-col rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)]/50 p-3"
+                >
+                  <a
+                    href={`/products/${fav.slug}`}
+                    className="flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-[var(--color-media-frame)]"
+                  >
+                    {fav.image ? (
+                      <img src={fav.image} alt={fav.title} className="h-full w-full object-cover" />
+                    ) : (
+                      <ImageIcon className="h-5 w-5 opacity-35" />
+                    )}
+                  </a>
+                  <a
+                    href={`/products/${fav.slug}`}
+                    className="mt-2.5 line-clamp-2 text-xs font-semibold text-[var(--color-ink)] hover:text-[var(--color-brand-rose)]"
+                  >
+                    {fav.title}
+                  </a>
+                  <div className="mt-1 text-xs font-semibold text-[var(--color-brand-rose)]">
+                    {formatMoneyFromUsdCents(fav.priceUsdCents, market.currencyCode)}
+                  </div>
+                  <div className="mt-auto flex items-center gap-1.5 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => storefrontStore.addItem(fav.defaultVariantId, 1, true)}
+                      className="focal-btn h-8 flex-1 rounded-full bg-[var(--color-btn-primary-bg)] text-[10px] font-semibold tracking-[0.1em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
+                    >
+                      + Rebuy
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${fav.title}`}
+                      onClick={() => storefrontStore.removeFavorite(fav.slug)}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-white text-[var(--color-muted)] hover:border-[var(--color-danger)] hover:text-[var(--color-danger)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -334,7 +437,7 @@ export default function AccountPortalClient() {
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-[var(--color-brand-pastel)] uppercase">
               <Sparkles className="h-3 w-3" />
-              PHAMILASH STUDIO ACCOUNT
+              PHAMI LASH STUDIO ACCOUNT
             </span>
             <h1 className="mt-5 text-3xl font-semibold leading-tight tracking-[0.06em] uppercase sm:text-4xl">
               FASTER RESTOCKS. REWARDS ON EVERY TRAY.
@@ -467,7 +570,7 @@ export default function AccountPortalClient() {
                     className="focal-btn flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
                   >
                     <span>Send 6-Digit Sign-In Code</span>
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="phm-arrow h-4 w-4" />
                   </button>
                 </form>
               ) : (
@@ -571,7 +674,7 @@ export default function AccountPortalClient() {
                 {isRegister ? 'Create Studio Account' : 'Sign In'}
               </button>
               <div className="text-center text-xs text-[var(--color-muted)]">
-                {isRegister ? 'Already have an account?' : 'New to Phamilash?'}{' '}
+                {isRegister ? 'Already have an account?' : 'New to Phami Lash?'}{' '}
                 <button
                   type="button"
                   onClick={() => setIsRegister((v) => !v)}

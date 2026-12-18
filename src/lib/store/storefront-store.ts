@@ -21,11 +21,21 @@ export interface RecentlyViewedItem {
   image?: string;
 }
 
+export interface SavedTrayItem {
+  slug: string;
+  title: string;
+  priceUsdCents: number;
+  defaultVariantId: string;
+  image?: string;
+  savedAt: string;
+}
+
 export interface StorefrontSnapshot {
   countryIso2: string;
   geoDetectedIso2: string | null;
   items: ClientCartItem[];
   recentlyViewed: RecentlyViewedItem[];
+  favorites: SavedTrayItem[];
   orderNote: string;
   couponCode: string | null;
   isCartOpen: boolean;
@@ -39,12 +49,14 @@ export interface StorefrontSnapshot {
 const STORAGE_KEY_CART = 'phamilash_cart_v1';
 const STORAGE_KEY_COUNTRY = 'phamilash_country_v1';
 const STORAGE_KEY_RECENT = 'phamilash_recent_v1';
+const STORAGE_KEY_FAVORITES = 'phamilash_favorites_v1';
 
 const DEFAULT_SNAPSHOT: StorefrontSnapshot = {
   countryIso2: 'US',
   geoDetectedIso2: null,
   items: [],
   recentlyViewed: [],
+  favorites: [],
   orderNote: '',
   couponCode: null,
   isCartOpen: false,
@@ -99,6 +111,15 @@ function persistRecent() {
   }
 }
 
+function persistFavorites() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY_FAVORITES, JSON.stringify(state.favorites));
+  } catch {
+    // ignore
+  }
+}
+
 export function hydrateStorefrontFromStorage() {
   if (hydrated || typeof window === 'undefined') return;
   hydrated = true;
@@ -107,6 +128,7 @@ export function hydrateStorefrontFromStorage() {
   let geoDetected: string | null = null;
   let nextItems = state.items;
   let nextRecent = state.recentlyViewed;
+  let nextFavorites = state.favorites;
   let nextNote = state.orderNote;
   let nextCoupon = state.couponCode;
 
@@ -137,6 +159,14 @@ export function hydrateStorefrontFromStorage() {
       }
     }
 
+    const rawFavs = window.localStorage.getItem(STORAGE_KEY_FAVORITES);
+    if (rawFavs) {
+      const parsedFavs = JSON.parse(rawFavs) as SavedTrayItem[];
+      if (Array.isArray(parsedFavs)) {
+        nextFavorites = parsedFavs.slice(0, 24);
+      }
+    }
+
     const rawCart = window.localStorage.getItem(STORAGE_KEY_CART);
     if (rawCart) {
       const parsed = JSON.parse(rawCart) as {
@@ -164,6 +194,7 @@ export function hydrateStorefrontFromStorage() {
     geoDetectedIso2: geoDetected,
     items: nextItems,
     recentlyViewed: nextRecent,
+    favorites: nextFavorites,
     orderNote: nextNote,
     couponCode: nextCoupon,
   };
@@ -236,14 +267,33 @@ export const storefrontStore = {
     emit();
   },
 
+  toggleFavorite(item: Omit<SavedTrayItem, 'savedAt'>) {
+    const exists = state.favorites.some((f) => f.slug === item.slug);
+    const next = exists
+      ? state.favorites.filter((f) => f.slug !== item.slug)
+      : [{ ...item, savedAt: new Date().toISOString() }, ...state.favorites].slice(0, 24);
+    state = { ...state, favorites: next };
+    persistFavorites();
+    emit();
+  },
+
+  removeFavorite(slug: string) {
+    state = {
+      ...state,
+      favorites: state.favorites.filter((f) => f.slug !== slug),
+    };
+    persistFavorites();
+    emit();
+  },
+
   addItem(variantId: string, quantity = 1, openDrawer = true) {
     const qty = Math.max(1, Math.floor(quantity));
     const existing = state.items.find((i) => i.variantId === variantId);
     const items = existing
       ? state.items.map((i) =>
-          i.variantId === variantId ? { ...i, quantity: Math.min(99, i.quantity + qty) } : i,
+          i.variantId === variantId ? { ...i, quantity: Math.min(999, i.quantity + qty) } : i,
         )
-      : [...state.items, { variantId, quantity: Math.min(99, qty) }];
+      : [...state.items, { variantId, quantity: Math.min(999, qty) }];
 
     state = {
       ...state,
@@ -264,10 +314,10 @@ export const storefrontStore = {
       if (idx >= 0) {
         items[idx] = {
           ...items[idx],
-          quantity: Math.min(99, items[idx].quantity + qty),
+          quantity: Math.min(999, items[idx].quantity + qty),
         };
       } else {
-        items.push({ variantId: entry.variantId, quantity: Math.min(99, qty) });
+        items.push({ variantId: entry.variantId, quantity: Math.min(999, qty) });
       }
     }
     state = { ...state, items, isCartOpen: openDrawer ? true : state.isCartOpen };
@@ -281,7 +331,7 @@ export const storefrontStore = {
       qty <= 0
         ? state.items.filter((i) => i.variantId !== variantId)
         : state.items.map((i) =>
-            i.variantId === variantId ? { ...i, quantity: Math.min(99, qty) } : i,
+            i.variantId === variantId ? { ...i, quantity: Math.min(999, qty) } : i,
           );
     state = { ...state, items };
     persistCart();

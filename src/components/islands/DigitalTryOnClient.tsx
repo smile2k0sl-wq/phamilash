@@ -209,7 +209,7 @@ export default function DigitalTryOnClient() {
               className="flex h-12 w-full items-center justify-center gap-2 bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.14em] text-white uppercase hover:opacity-90"
             >
               <span>{rec.productLabel}</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="phm-arrow h-4 w-4" />
             </a>
           </div>
         </div>

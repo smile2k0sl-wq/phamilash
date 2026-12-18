@@ -113,6 +113,24 @@ export class MockRepository implements CommerceRepository {
       .slice(0, limit);
   }
 
+  async getProductsByCategorySlugs(
+    slugs: string[],
+    limitPerCategory = 8,
+  ): Promise<Record<string, Product[]>> {
+    const result: Record<string, Product[]> = {};
+    for (const slug of slugs) {
+      result[slug] = this.productsState
+        .filter(
+          (p) =>
+            p.status === 'active' &&
+            (p.categorySlug === slug || p.collectionSlugs.includes(slug)),
+        )
+        .sort((a, b) => a.salesRank - b.salesRank)
+        .slice(0, limitPerCategory);
+    }
+    return result;
+  }
+
   async getProductBySlug(slug: string): Promise<Product | null> {
     return (
       this.productsState.find(

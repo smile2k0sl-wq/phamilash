@@ -2,9 +2,16 @@ import type { APIRoute } from 'astro';
 import { getWorkerEnv } from '../../../lib/env';
 
 export const GET: APIRoute = async ({ params }) => {
-  const key = params.key;
-  if (!key) {
+  const rawKey = params.key;
+  if (!rawKey) {
     return new Response('Not found', { status: 404 });
+  }
+
+  let key = rawKey.replace(/^\/+/, '');
+  try {
+    key = decodeURIComponent(key);
+  } catch {
+    // Keep rawKey if malformed encoding
   }
 
   const env = await getWorkerEnv();
@@ -19,8 +26,19 @@ export const GET: APIRoute = async ({ params }) => {
 
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
-  if (!headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/octet-stream');
+  const lower = key.toLowerCase();
+  if (!headers.has('Content-Type') || headers.get('Content-Type') === 'application/octet-stream') {
+    if (lower.endsWith('.webp')) {
+      headers.set('Content-Type', 'image/webp');
+    } else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+      headers.set('Content-Type', 'image/jpeg');
+    } else if (lower.endsWith('.png')) {
+      headers.set('Content-Type', 'image/png');
+    } else if (lower.endsWith('.svg')) {
+      headers.set('Content-Type', 'image/svg+xml');
+    } else if (!headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/octet-stream');
+    }
   }
   headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   headers.set('ETag', obj.httpEtag);

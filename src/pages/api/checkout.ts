@@ -16,7 +16,7 @@ interface CheckoutPayload {
   couponCode?: string | null;
   orderNote?: string;
   countryIso2?: string;
-  shippingMethod?: 'standard' | 'express';
+  shippingMethod?: 'standard' | 'express' | 'pickup';
   paymentProvider?: 'paypal' | 'stripe';
   customerEmail?: string;
   customerName?: string;
@@ -39,7 +39,7 @@ export const POST: APIRoute = async ({ request, url }) => {
       )
       .map((i) => ({
         variantId: i.variantId,
-        quantity: Math.min(99, Math.floor(i.quantity)),
+        quantity: Math.min(999, Math.floor(i.quantity)),
       }));
 
     if (safeItems.length === 0) {
@@ -66,12 +66,20 @@ export const POST: APIRoute = async ({ request, url }) => {
     const settings = await repo.getSiteSettings();
     const market = getCountryMarket(body.countryIso2 ?? 'US');
 
+    const shippingMethod =
+      body.shippingMethod === 'express'
+        ? 'express'
+        : body.shippingMethod === 'pickup'
+          ? 'pickup'
+          : 'standard';
+
     // Authoritative server-side USD calculation & stock validation
     const calc = await calculateServerCart(repo, safeItems, {
       couponCode: body.couponCode ?? null,
       displayCurrency: market.currencyCode,
       countryIso2: market.iso2,
       shippingZonesOverride: settings.shippingZones,
+      shippingMethod,
     });
 
     if (calc.lines.length === 0) {
@@ -92,27 +100,39 @@ export const POST: APIRoute = async ({ request, url }) => {
       );
     }
 
-    const shippingCents =
-      body.shippingMethod === 'express'
-        ? calc.freeShippingProgress.zone.expressRateUsdCents
-        : calc.shippingUsdCents;
+    const shippingCents = calc.shippingUsdCents;
     const totalDiscountCents =
       calc.tieredDiscountUsdCents + calc.couponDiscountUsdCents;
     const totalUsdCents =
       Math.max(0, calc.subtotalUsdCents - totalDiscountCents) + shippingCents;
+
+    const pickupNotePrefix =
+      shippingMethod === 'pickup'
+        ? '[HCMC Go Vap Showroom Pickup - $0.00]'
+        : '';
+    const combinedOrderNote = [pickupNotePrefix, body.orderNote?.trim() ?? '']
+      .filter(Boolean)
+      .join(' ');
 
     // Step 1: Always persist a PENDING order in D1 BEFORE redirecting to gateway
     const pendingOrder = await repo.createOrder({
       customerEmail: body.customerEmail,
       customerName: body.customerName,
       shippingAddress: {
-        address: body.address ?? '',
-        city: body.city ?? '',
-        postalCode: body.postalCode ?? '',
-        country: market.country,
+        address:
+          body.address?.trim() ||
+          (shippingMethod === 'pickup'
+            ? 'Showroom Pickup — 497/4 Pham Van Chieu, Ward 13, Go Vap'
+            : ''),
+        city:
+          body.city?.trim() ||
+          (shippingMethod === 'pickup' ? 'Ho Chi Minh City' : ''),
+        postalCode:
+          body.postalCode?.trim() || (shippingMethod === 'pickup' ? '700000' : ''),
+        country: shippingMethod === 'pickup' ? 'Vietnam' : market.country,
       },
       shippingZone: calc.freeShippingProgress.zone.id,
-      orderNote: body.orderNote ?? '',
+      orderNote: combinedOrderNote,
       displayCurrency: market.currencyCode,
       subtotalCents: calc.subtotalUsdCents,
       shippingCents,

@@ -59,7 +59,7 @@ export default function HeroSlider({ slides = DEFAULT_HERO_SLIDES }: Props) {
           {activeSlides.map((slide, idx) => (
             <div
               key={slide.id}
-              className={`relative flex min-h-[440px] w-full shrink-0 items-center sm:min-h-[500px] lg:min-h-[560px] ${BG_TONES[idx % BG_TONES.length]}`}
+              className={`relative flex min-h-[360px] w-full shrink-0 items-center sm:min-h-[480px] lg:min-h-[540px] ${BG_TONES[idx % BG_TONES.length]}`}
             >
               {slide.imageUrl ? (
                 <>
@@ -79,7 +79,7 @@ export default function HeroSlider({ slides = DEFAULT_HERO_SLIDES }: Props) {
 
               <div
                 key={`${slide.id}-${selectedIndex === idx ? 'active' : 'idle'}`}
-                className={`relative z-10 mx-auto w-full px-6 py-16 text-center sm:px-10 lg:px-16 ${
+                className={`relative z-10 mx-auto w-full px-5 py-11 text-center sm:px-10 sm:py-16 lg:px-16 ${
                   selectedIndex === idx ? 'animate-focal-fade-up' : ''
                 }`}
               >
@@ -92,17 +92,17 @@ export default function HeroSlider({ slides = DEFAULT_HERO_SLIDES }: Props) {
                 <p className="mx-auto mt-4 max-w-xl text-sm font-light leading-relaxed text-white/80 sm:text-base">
                   {slide.subtitle}
                 </p>
-                <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <div className="mt-7 flex flex-nowrap items-center justify-center gap-2 sm:mt-8 sm:gap-3">
                   <a
                     href={slide.ctaHref}
-                    className="focal-btn inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-inverse-bg)] px-8 text-xs font-semibold tracking-[0.14em] text-[var(--color-btn-inverse-text)] uppercase shadow-md hover:bg-[var(--color-brand-pastel)]"
+                    className="focal-btn inline-flex h-11 items-center justify-center rounded-full bg-[var(--color-btn-inverse-bg)] px-4 text-[10.5px] font-semibold tracking-[0.09em] whitespace-nowrap text-[var(--color-btn-inverse-text)] uppercase shadow-md hover:bg-[var(--color-brand-pastel)] sm:h-12 sm:px-8 sm:text-xs sm:tracking-[0.14em]"
                   >
                     {slide.ctaLabel}
                   </a>
                   {slide.secondaryLabel && slide.secondaryHref && (
                     <a
                       href={slide.secondaryHref}
-                      className="focal-btn inline-flex h-12 items-center justify-center rounded-full border border-white/75 bg-white/10 px-8 text-xs font-semibold tracking-[0.14em] text-white uppercase backdrop-blur-xs hover:bg-white hover:text-[#22201f]"
+                      className="focal-btn inline-flex h-11 items-center justify-center rounded-full border border-white/75 bg-white/10 px-4 text-[10.5px] font-semibold tracking-[0.09em] whitespace-nowrap text-white uppercase backdrop-blur-xs hover:bg-white hover:text-[#22201f] sm:h-12 sm:px-8 sm:text-xs sm:tracking-[0.14em]"
                     >
                       {slide.secondaryLabel}
                     </a>

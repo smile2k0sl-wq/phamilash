@@ -33,7 +33,7 @@ const FAQ_GROUPS = [
     items: [
       {
         q: 'Are your premade volume fans heat-bonded or glue-bonded?',
-        a: 'All Phamilash premade fans are 100% double heat-bonded with zero added adhesive at the base, ensuring ultra-thin, weightless wraps and consistent curl longevity.',
+        a: 'All Phami Lash premade fans are 100% double heat-bonded with zero added adhesive at the base, ensuring ultra-thin, weightless wraps and consistent curl longevity.',
       },
       {
         q: 'What is the difference between Short Stem, Long Stem, and Pointy Base?',

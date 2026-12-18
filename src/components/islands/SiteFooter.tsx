@@ -69,29 +69,44 @@ export default function SiteFooter() {
 
   return (
     <footer className="relative bg-[var(--color-chrome-bg)] text-[var(--color-chrome-text)]">
-      {/* Organic Soft Wave Transition from Blush Page Canvas into Espresso Footer */}
+      {/* Organic Soft Wave Transition (extended bottom overlap prevents 1px mobile subpixel seam) */}
       <div
         aria-hidden="true"
-        className="w-full overflow-hidden bg-[var(--color-canvas-blush)] leading-none"
+        className="-mb-[2px] w-full overflow-hidden bg-[var(--color-bg)] leading-none"
       >
         <svg
-          viewBox="0 0 1440 56"
+          viewBox="0 0 1440 58"
           preserveAspectRatio="none"
           className="block h-8 w-full sm:h-11 lg:h-14"
         >
           <path
-            d="M0,24 C280,58 520,0 780,26 C1040,52 1260,12 1440,30 L1440,56 L0,56 Z"
+            d="M0,24 C280,58 520,0 780,26 C1040,52 1260,12 1440,30 L1440,60 L0,60 Z"
             fill="var(--color-brand-rose)"
-            fillOpacity="0.18"
+            fillOpacity="0.14"
           />
           <path
-            d="M0,34 C320,4 620,56 960,24 C1180,4 1340,22 1440,32 L1440,56 L0,56 Z"
+            d="M0,34 C320,4 620,56 960,24 C1180,4 1340,22 1440,32 L1440,60 L0,60 Z"
             fill="var(--color-chrome-bg)"
           />
         </svg>
       </div>
 
       <div className="w-full px-4 pt-10 pb-14 sm:px-6 lg:px-10 xl:px-12">
+        {/* Official Brand Logo Header Row in Footer */}
+        <div className="mb-10 flex flex-col gap-3 border-b border-white/10 pb-8 sm:flex-row sm:items-center sm:justify-between">
+          <a href="/" className="inline-flex w-fit items-center gap-3">
+            <img
+              src="/brand/phami-lash-refined-blush-registered.svg"
+              alt="Phami Lash"
+              className="h-10 w-auto object-contain sm:h-11"
+            />
+          </a>
+          <p className="max-w-md text-xs font-light leading-relaxed text-white/65 sm:text-right">
+            Precision Korean PBT eyelash extensions &amp; studio supplies — crafted in Vietnam for
+            lash artists worldwide.
+          </p>
+        </div>
+
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           {/* Column 1: COMPANY */}
           <div>
@@ -186,7 +201,7 @@ export default function SiteFooter() {
                   aria-label="Subscribe to newsletter"
                   className="focal-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-rose)] text-white hover:bg-[var(--color-brand-rose-hover)]"
                 >
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="phm-arrow h-4 w-4" />
                 </button>
               </div>
               {status === 'success' && (
@@ -231,9 +246,8 @@ export default function SiteFooter() {
         <div className="mt-12 flex flex-col gap-6 border-t border-[var(--color-chrome-border)] pt-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <CurrencySwitcher placement="footer" />
-            <div className="text-xs font-light text-white/70">
-              © 2026 {LEGAL_ENTITY.brandName} · {LEGAL_ENTITY.legalNameEn} (Tax ID:{' '}
-              {LEGAL_ENTITY.taxId}) · All orders are processed in USD.
+            <div className="text-xs font-light text-white/75">
+              © 2026 Phami Lash | All Rights Reserved
             </div>
           </div>
 

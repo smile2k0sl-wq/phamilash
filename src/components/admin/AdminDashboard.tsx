@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Server,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -17,6 +18,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import AdminSystemTab from './AdminSystemTab';
 import type { FeatureFlags } from '../../lib/feature-flags';
 import type {
   AdminDashboardStats,
@@ -25,7 +27,7 @@ import type {
 import type { StoreSiteSettings } from '../../lib/site-settings';
 import type { Category, Product, Review, ShippingZoneId } from '../../lib/types';
 
-type AdminTab = 'overview' | 'products' | 'orders' | 'reviews' | 'crm' | 'settings';
+type AdminTab = 'overview' | 'products' | 'orders' | 'reviews' | 'crm' | 'settings' | 'system';
 
 interface AdminCrmPayload {
   coupons: Array<{
@@ -493,7 +495,12 @@ export default function AdminDashboard() {
       <header className="sticky top-0 z-30 border-b border-white/15 bg-[var(--color-chrome-bg)] text-white">
         <div className="flex h-16 w-full items-center justify-between px-4 sm:px-6 lg:px-10">
           <div className="flex items-center gap-3">
-            <span className="text-base font-semibold tracking-[0.18em] uppercase">
+            <img
+              src="/brand/phami-lash-refined-blush-registered.svg"
+              alt="Phami Lash"
+              className="h-8 w-auto object-contain"
+            />
+            <span className="hidden border-l border-white/20 pl-3 text-xs font-semibold tracking-[0.14em] text-white/85 uppercase sm:inline">
               QUẢN TRỊ {settingsDraft.brand.brandName}
             </span>
             <span className="inline-flex items-center gap-1 border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.08em] text-emerald-300 uppercase">
@@ -528,7 +535,7 @@ export default function AdminDashboard() {
       {toast && (
         <div
           data-testid="admin-toast"
-          className="fixed right-5 bottom-5 z-50 flex items-center gap-2 bg-[#1c1c1c] px-4 py-3 text-xs font-medium text-white shadow-lg"
+          className="fixed right-5 bottom-5 z-50 flex items-center gap-2 rounded-xl bg-[#1c1c1c] px-4 py-3 text-xs font-medium text-white shadow-lg"
         >
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           <span>{toast}</span>
@@ -547,6 +554,7 @@ export default function AdminDashboard() {
                 ['reviews', `Đánh giá (${data.stats.pendingReviews} mới)`, MessageSquare],
                 ['crm', `Mã giảm giá & Khách (${crm?.coupons.length ?? 0})`, Tag],
                 ['settings', 'Cài đặt & Thương hiệu', Settings],
+                ['system', 'Hệ thống & Go-Live', Server],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
@@ -1868,6 +1876,8 @@ export default function AdminDashboard() {
               </div>
             </div>
           )}
+          {/* TAB 7: HỆ THỐNG, SAO LƯU & GO-LIVE */}
+          {tab === 'system' && <AdminSystemTab onToast={showToast} />}
         </main>
       </div>
     </div>
@@ -1936,7 +1946,7 @@ function VariantRowEditor({
               Number(stock) || 0,
             )
           }
-          className="mr-1.5 bg-[#282828] px-2.5 py-1 text-[10px] font-semibold text-white uppercase"
+          className="mr-1.5 rounded-lg bg-[#282828] px-2.5 py-1 text-[10px] font-semibold text-white uppercase"
         >
           Lưu
         </button>

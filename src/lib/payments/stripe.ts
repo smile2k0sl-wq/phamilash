@@ -37,7 +37,7 @@ export async function createStripeCheckoutSession(
     params.set('line_items[0][price_data][currency]', 'usd');
     params.set(
       'line_items[0][price_data][product_data][name]',
-      `Phamilash Order ${order.orderNumber} (${order.items.reduce((s, i) => s + i.quantity, 0)} items after discounts)`,
+      `Phami Lash Order ${order.orderNumber} (${order.items.reduce((s, i) => s + i.quantity, 0)} items after discounts)`,
     );
     params.set(
       'line_items[0][price_data][unit_amount]',

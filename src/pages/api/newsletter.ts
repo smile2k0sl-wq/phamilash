@@ -1,14 +1,35 @@
 import type { APIRoute } from 'astro';
 import { resolveCommerceRepository } from '../../lib/repositories';
+import { isHoneypotTriggered, verifyTurnstileToken } from '../../lib/security/turnstile';
 
 interface NewsletterBody {
   email?: string;
   source?: 'popup' | 'footer';
+  turnstileToken?: string;
+  website?: string;
 }
 
 export const POST: APIRoute = async ({ request }) => {
   try {
     const body = (await request.json()) as NewsletterBody;
+    if (isHoneypotTriggered(body as Record<string, unknown>)) {
+      return new Response(JSON.stringify({ ok: true, message: 'Subscribed.' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const turnstile = await verifyTurnstileToken({
+      token: body.turnstileToken,
+      remoteIp: request.headers.get('CF-Connecting-IP'),
+    });
+    if (!turnstile.ok) {
+      return new Response(
+        JSON.stringify({ ok: false, error: turnstile.error }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+
     const email = (body.email ?? '').trim().toLowerCase();
 
     if (!email || !email.includes('@')) {
@@ -33,7 +54,7 @@ export const POST: APIRoute = async ({ request }) => {
         couponCode: 'WELCOME10',
         message:
           body.source === 'popup'
-            ? 'Welcome to Phamilash! Use code WELCOME10 for 10% off your first order.'
+            ? 'Welcome to Phami Lash! Use code WELCOME10 for 10% off your first order.'
             : 'Thank you for subscribing! Check your inbox for studio launches and offers.',
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },

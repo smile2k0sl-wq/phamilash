@@ -16,7 +16,10 @@ export default function CurrencySwitcher({ placement = 'header' }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    inputRef.current?.focus();
+    // Only auto-focus search input on fine-pointer desktop (prevents iOS keyboard auto-open/scroll jump)
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
 
     const handleOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
@@ -93,7 +96,7 @@ export default function CurrencySwitcher({ placement = 'header' }: Props) {
         <div
           role="dialog"
           aria-label="Country and currency selector"
-          className={`z-50 w-72 border border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] shadow-[var(--shadow-md)] ${
+          className={`z-50 w-72 overflow-hidden rounded-2xl border border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] shadow-[var(--shadow-md)] ${
             isUpward
               ? 'absolute bottom-full left-0 mb-2'
               : placement === 'mobile'
@@ -110,7 +113,7 @@ export default function CurrencySwitcher({ placement = 'header' }: Props) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search 200+ countries..."
-                className="w-full border border-[var(--color-border)] bg-[var(--color-surface-alt)] py-1.5 pr-2.5 pl-8 text-xs text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-ink)] focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] py-2 pr-3 pl-8 text-xs text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-brand-rose)] focus:bg-white focus:outline-none"
               />
             </div>
           </div>

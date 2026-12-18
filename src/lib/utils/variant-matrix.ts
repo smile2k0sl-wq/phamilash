@@ -21,6 +21,44 @@ export interface VariantMatrixState {
   isOutOfStock: boolean;
 }
 
+const CURL_ORDER = new Map<string, number>([
+  ['I', 1], ['J', 2], ['B', 3], ['C', 4], ['CC', 5],
+  ['D', 6], ['DD', 7], ['U', 8], ['UC', 9], ['UR', 10],
+  ['L', 11], ['LB', 12], ['LC', 13], ['LD', 14], ['LJ', 15], ['M', 16],
+]);
+
+export function sortDimensions(values: string[]): string[] {
+  return [...values].sort((a, b) => {
+    const na = Number(a.match(/(\d+)/)?.[1] ?? 999);
+    const nb = Number(b.match(/(\d+)/)?.[1] ?? 999);
+    if (na !== nb) return na - nb;
+    return a.localeCompare(b, undefined, { numeric: true });
+  });
+}
+
+export function sortCurls(values: string[]): string[] {
+  return [...values].sort((a, b) => {
+    const ka = a.toUpperCase().replace(/\s*CURL\b/g, '').trim();
+    const kb = b.toUpperCase().replace(/\s*CURL\b/g, '').trim();
+    const ra = CURL_ORDER.get(ka) ?? 500;
+    const rb = CURL_ORDER.get(kb) ?? 500;
+    if (ra !== rb) return ra - rb;
+    return a.localeCompare(b, undefined, { numeric: true });
+  });
+}
+
+export function sortLengths(values: string[]): string[] {
+  return [...values].sort((a, b) => {
+    const aMix = /mix/i.test(a) ? 1 : 0;
+    const bMix = /mix/i.test(b) ? 1 : 0;
+    if (aMix !== bMix) return aMix - bMix;
+    const na = Number(a.match(/(\d+(?:\.\d+)?)/)?.[1] ?? 9999);
+    const nb = Number(b.match(/(\d+(?:\.\d+)?)/)?.[1] ?? 9999);
+    if (na !== nb) return na - nb;
+    return a.localeCompare(b, undefined, { numeric: true });
+  });
+}
+
 function uniqueValues(values: Array<string | null | undefined>): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -76,9 +114,9 @@ export function evaluateVariantMatrix(
 ): VariantMatrixState {
   const activeVariants = variants.filter((v) => v.isActive);
 
-  const allDimensions = uniqueValues(activeVariants.map((v) => v.dimension));
-  const allCurls = uniqueValues(activeVariants.map((v) => v.curl));
-  const allLengths = uniqueValues(activeVariants.map((v) => v.length));
+  const allDimensions = sortDimensions(uniqueValues(activeVariants.map((v) => v.dimension)));
+  const allCurls = sortCurls(uniqueValues(activeVariants.map((v) => v.curl)));
+  const allLengths = sortLengths(uniqueValues(activeVariants.map((v) => v.length)));
 
   const dimensions: VariantOptionState[] = allDimensions.map((dim) => {
     const matching = activeVariants.filter((v) => v.dimension === dim);

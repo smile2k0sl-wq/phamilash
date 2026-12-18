@@ -4,7 +4,7 @@ excerpt: "Learn how stem architecture affects retention, lash-line density, and 
 category: "Lash Technique"
 publishedAt: "2026-12-04"
 readTimeMinutes: 5
-author: "Phamilash Pro Education"
+author: "Phami Lash Pro Education"
 ---
 
 ## Why Stem Architecture Matters More Than Dimension Alone

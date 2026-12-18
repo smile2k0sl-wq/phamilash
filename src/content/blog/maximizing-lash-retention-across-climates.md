@@ -4,7 +4,7 @@ excerpt: "Practical prep, cleanser pH, base-wrapping angles, and aftercare ritua
 category: "Retention Tips"
 publishedAt: "2026-11-09"
 readTimeMinutes: 4
-author: "Phamilash Pro Education"
+author: "Phami Lash Pro Education"
 ---
 
 ## Why Retention Drops Seasonally

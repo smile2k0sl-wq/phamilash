@@ -8,7 +8,7 @@ const posts = (await getCollection('blog')).sort(
 ---
 
 <BaseLayout
-  title="Lash Artist Blog & Education | Phamilash"
+  title="Lash Artist Blog & Education | Phami Lash"
   description="Technical lash mapping guides, premade fan stem comparisons, and retention best practices for professional lash artists."
 >
   <section class="border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] py-12 text-center">
@@ -53,7 +53,7 @@ const posts = (await getCollection('blog')).sort(
               href={`/blogs/news/${post.id}`}
               class="focal-link mt-5 inline-block w-fit text-xs font-semibold tracking-[0.14em] text-[var(--color-brand-rose)] uppercase"
             >
-              Read Full Article →
+              Read Full Article <span class="phm-arrow">→</span>
             </a>
           </div>
         </article>

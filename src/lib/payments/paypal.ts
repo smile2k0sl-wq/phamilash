@@ -54,7 +54,7 @@ export async function createPayPalCheckoutOrder(
       {
         reference_id: order.orderNumber,
         custom_id: order.id,
-        description: `Phamilash Order ${order.orderNumber}`,
+        description: `Phami Lash Order ${order.orderNumber}`,
         amount: {
           currency_code: 'USD',
           value: centsToUsdString(order.totalCents),
@@ -85,7 +85,7 @@ export async function createPayPalCheckoutOrder(
       },
     ],
     application_context: {
-      brand_name: 'Phamilash',
+      brand_name: 'Phami Lash',
       landing_page: 'LOGIN',
       user_action: 'PAY_NOW',
       return_url: `${siteOrigin}/checkout/return?provider=paypal&order=${encodeURIComponent(order.orderNumber)}`,

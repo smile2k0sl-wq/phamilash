@@ -107,7 +107,7 @@ export default function Milestone1CatalogPreview({
               Phase 1 · Milestone 1 Foundation Live
             </span>
             <h1 className="mt-3 font-[var(--font-heading)] text-3xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-4xl">
-              Phamilash Global Storefront — Architecture &amp; Data Sandbox
+              Phami Lash Global Storefront — Architecture &amp; Data Sandbox
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--color-muted)]">
               Clean Astro + Cloudflare Workers + Tailwind CSS v4 + React Islands + Drizzle D1

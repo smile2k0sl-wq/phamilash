@@ -20,21 +20,18 @@ export const LASHES_MEGA_MENU_COLUMNS: MegaMenuColumn[] = [
     heading: 'PREMADE VOLUME FANS',
     href: '/collections/premade-volume-fans',
     links: [
-      { label: 'Anime Collection', href: '/products/anime-wispy-spiked-lash-tray' },
-      { label: 'Short Stem Matte Black', href: '/products/premade-volume-fans-short-stem-matte-black' },
-      { label: 'Long Stem Matte Black', href: '/products/premade-volume-fans-long-stem-matte-black' },
-      { label: 'Pointy Base Fans', href: '/products/premade-volume-fans-pointy-base-matte-black' },
-      { label: 'Dark Brown Premade', href: '/products/premade-volume-fans-short-stem-dark-brown' },
-      { label: 'Warm Mocha Premade', href: '/products/premade-volume-fans-short-stem-mocha' },
+      { label: 'All Premade Volume Fans', href: '/collections/premade-volume-fans' },
+      { label: 'Short Stem & Loose Fans', href: '/collections/premade-volume-fans?dimension=5D' },
+      { label: 'Mega Volume 8D–14D', href: '/collections/premade-volume-fans?dimension=10D' },
+      { label: 'Pro Fan Boxes (500–1000)', href: '/collections/premade-volume-fans?sort=best-selling' },
     ],
   },
   {
     heading: 'CLASSIC',
     href: '/collections/classic',
     links: [
-      { label: 'Matte Black Classic', href: '/products/cashmere-classic-lashes-matte-black' },
-      { label: 'Chocolate Brown Classic', href: '/products/cashmere-classic-lashes-chocolate-brown' },
-      { label: 'Black Flat Lashes', href: '/collections/flat-lashes' },
+      { label: 'All Classic Lash Trays', href: '/collections/classic' },
+      { label: 'Flat & Ellipse Lashes', href: '/collections/flat-lashes' },
       { label: 'Bottom Lashes', href: '/collections/bottom-lashes' },
     ],
   },
@@ -42,8 +39,7 @@ export const LASHES_MEGA_MENU_COLUMNS: MegaMenuColumn[] = [
     heading: 'VOLUME',
     href: '/collections/volume',
     links: [
-      { label: 'Handmade Volume Trays', href: '/products/silk-handmade-volume-trays' },
-      { label: 'Anime Wispy Spikes', href: '/products/anime-wispy-spiked-lash-tray' },
+      { label: 'Handmade Volume Trays', href: '/collections/volume' },
       { label: 'Easy Fanning Lashes', href: '/collections/easy-fans' },
       { label: 'Bottom Lashes', href: '/collections/bottom-lashes' },
     ],
@@ -52,7 +48,6 @@ export const LASHES_MEGA_MENU_COLUMNS: MegaMenuColumn[] = [
     heading: 'FLAT LASHES',
     href: '/collections/flat-lashes',
     links: [
-      { label: 'Ellipse Split-Tip Matte', href: '/products/ellipse-flat-matte-lashes' },
       { label: 'Shop All Flat Lashes', href: '/collections/flat-lashes' },
     ],
   },
@@ -60,7 +55,6 @@ export const LASHES_MEGA_MENU_COLUMNS: MegaMenuColumn[] = [
     heading: 'EASY FANS',
     href: '/collections/easy-fans',
     links: [
-      { label: 'Bloom Auto-Fanning', href: '/products/bloom-easy-fanning-lashes' },
       { label: 'Shop All Easy Fans', href: '/collections/easy-fans' },
     ],
   },
@@ -68,16 +62,16 @@ export const LASHES_MEGA_MENU_COLUMNS: MegaMenuColumn[] = [
     heading: 'BOTTOM LASHES',
     href: '/collections/bottom-lashes',
     links: [
-      { label: 'Ultra-Fine 5–7mm Tray', href: '/products/ultra-fine-bottom-lash-tray' },
       { label: 'Shop All Bottom Lashes', href: '/collections/bottom-lashes' },
     ],
   },
   {
-    heading: 'KITS',
+    heading: 'KITS & TWEEZERS',
     href: '/collections/kits',
     links: [
-      { label: 'Pro Studio Starter Kit', href: '/products/pro-lash-artist-starter-kit' },
-      { label: 'All Lash Kits & Bundles', href: '/collections/kits' },
+      { label: 'Precision Tweezers', href: '/collections/tweezers' },
+      { label: 'Studio Kits & Bundles', href: '/collections/kits' },
+      { label: 'Dry Tools & Accessories', href: '/collections/accessories' },
     ],
   },
   {
@@ -113,7 +107,7 @@ export const TOP_NAV_ITEMS: TopNavItem[] = [
 ];
 
 export const CROSS_BRAND_LINKS = [
-  { label: 'PHAMILASH STUDIO', href: '/' },
-  { label: 'PHAMILASH DIY', href: '/collections/diy' },
-  { label: 'PHAMILASH PRO WHOLESALE', href: '/pages/wholesale' },
+  { label: 'PHAMI LASH STUDIO', href: '/' },
+  { label: 'PHAMI LASH DIY', href: '/collections/diy' },
+  { label: 'PHAMI LASH PRO WHOLESALE', href: '/pages/wholesale' },
 ];

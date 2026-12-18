@@ -1,19 +1,25 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as Accordion from '@radix-ui/react-accordion';
+import * as Dialog from '@radix-ui/react-dialog';
+import useEmblaCarousel from 'embla-carousel-react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bell,
   Check,
   ChevronDown,
   Grid,
+  Heart,
   HelpCircle,
   Image as ImageIcon,
-  Minus,
-  Plus,
-  Share2,
   SlidersHorizontal,
   Star,
+  Tag,
+  X,
   ZoomIn,
 } from 'lucide-react';
+import QuantityInput from '../storefront/QuantityInput';
+import { SocialShareBar } from '../icons/BrandIcons';
 import type { FeatureFlags } from '../../lib/feature-flags';
 import type { InventoryStatus, Product, SiblingProductLink } from '../../lib/types';
 import {
@@ -43,15 +49,41 @@ export default function ProductDetailClient({
   initialVariantSku,
   flags,
 }: Props) {
-  const { market, recentlyViewed } = useStorefront();
+  const { market, recentlyViewed, favorites } = useStorefront();
   const [activeThumb, setActiveThumb] = useState(0);
-  const [zoomed, setZoomed] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [orderMode, setOrderMode] = useState<'standard' | 'matrix'>('standard');
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [stockMap, setStockMap] = useState<Record<string, number>>(() =>
     Object.fromEntries(product.variants.map((v) => [v.id, v.stockQuantity])),
   );
+
+  const galleryImages = product.images;
+  const slideCount = Math.max(1, galleryImages.length);
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: slideCount > 1 });
+
+  const onGallerySelect = useCallback(() => {
+    if (!emblaApi) return;
+    setActiveThumb(emblaApi.selectedScrollSnap());
+  }, [emblaApi]);
+
+  useEffect(() => {
+    if (!emblaApi) return;
+    onGallerySelect();
+    emblaApi.on('select', onGallerySelect);
+    return () => {
+      emblaApi.off('select', onGallerySelect);
+    };
+  }, [emblaApi, onGallerySelect]);
+
+  const goToSlide = (idx: number) => {
+    const safeIdx = ((idx % slideCount) + slideCount) % slideCount;
+    setActiveThumb(safeIdx);
+    emblaApi?.scrollTo(safeIdx);
+  };
+
+  const isSaved = favorites.some((f) => f.slug === product.slug);
 
   // Record product into Recently Viewed strip & monitor scroll for Sticky Quick-Add Bar
   useEffect(() => {
@@ -174,45 +206,46 @@ export default function ProductDetailClient({
     matrix.curls.length > 0 && matrix.lengths.length > 1;
 
   const shareUrl = `https://phamilash.com/products/${product.slug}`;
-  const shareTitle = encodeURIComponent(product.title);
 
   return (
-    <div className="w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-12 xl:px-12">
-      <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
-        {/* LEFT COLUMN: Square Gallery + Zoom + Thumbnail Strip */}
+    <div className="w-full px-4 py-5 sm:px-6 sm:py-8 lg:px-10 lg:py-12 xl:px-12">
+      <div className="grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-10">
+        {/* LEFT COLUMN: Reference-Style Swipeable Gallery + Arrow/Dots Bar + Lightbox Zoom */}
         <div className="lg:sticky lg:top-32 lg:col-span-5">
-          <div className="relative aspect-square overflow-hidden border border-[var(--color-border)] bg-[var(--color-media-frame)]">
-            {product.images[activeThumb] ? (
-              <img
-                src={product.images[activeThumb]}
-                alt={product.title}
-                onClick={() => setZoomed((z) => !z)}
-                className={`h-full w-full object-cover transition duration-300 ${
-                  zoomed ? 'scale-125 cursor-zoom-out' : 'cursor-zoom-in'
-                }`}
-              />
-            ) : (
-              <div
-                onClick={() => setZoomed((z) => !z)}
-                className={`flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--color-muted)] transition ${
-                  zoomed ? 'scale-105 cursor-zoom-out' : 'cursor-zoom-in'
-                }`}
-              >
-                <ImageIcon className="h-10 w-10 opacity-30" />
-                <span className="text-xs font-medium tracking-[0.16em] uppercase opacity-70">
-                  Product Image Slot 0{activeThumb + 1}
-                </span>
+          <div className="relative overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-media-frame)]">
+            <div ref={emblaRef} className="cursor-grab overflow-hidden active:cursor-grabbing">
+              <div className="flex">
+                {(galleryImages.length > 0 ? galleryImages : ['']).map((imgUrl, idx) => (
+                  <div key={idx} className="relative aspect-square min-w-0 shrink-0 basis-full">
+                    {imgUrl ? (
+                      <img
+                        src={imgUrl}
+                        alt={`${product.title} view ${idx + 1}`}
+                        draggable={false}
+                        onClick={() => setLightboxOpen(true)}
+                        className="h-full w-full cursor-zoom-in object-cover transition duration-300"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-[var(--color-muted)]">
+                        <ImageIcon className="h-10 w-10 opacity-30" />
+                        <span className="text-xs font-medium tracking-[0.16em] uppercase opacity-70">
+                          Product Image Slot 0{idx + 1}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
-            )}
+            </div>
 
-            <div className="absolute top-3 left-3 flex flex-col gap-1">
+            <div className="pointer-events-none absolute top-3 left-3 flex flex-col items-start gap-1">
               {savePct && (
-                <span className="bg-[var(--color-sale)] px-2.5 py-1 text-[11px] font-semibold tracking-[0.1em] text-white uppercase">
+                <span className="rounded-full bg-[var(--color-sale)] px-3 py-1 text-[11px] font-semibold tracking-[0.1em] text-white uppercase shadow-xs">
                   SAVE {savePct}%
                 </span>
               )}
               {matrix.isOutOfStock && (
-                <span className="bg-[var(--color-sold-out)] px-2.5 py-1 text-[11px] font-semibold tracking-[0.1em] text-[var(--color-ink)] uppercase">
+                <span className="rounded-full bg-[var(--color-sold-out)] px-3 py-1 text-[11px] font-semibold tracking-[0.1em] text-[var(--color-ink)] uppercase">
                   SOLD OUT
                 </span>
               )}
@@ -220,45 +253,81 @@ export default function ProductDetailClient({
 
             <button
               type="button"
-              onClick={() => setZoomed((z) => !z)}
-              aria-label="Toggle product image zoom"
-              className="absolute right-3 bottom-3 flex h-10 w-10 items-center justify-center border border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]"
+              onClick={() => setLightboxOpen(true)}
+              aria-label="Zoom product image"
+              className="absolute right-3 bottom-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--color-border)] bg-white/95 text-[var(--color-ink)] shadow-sm backdrop-blur-xs transition hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
             >
               <ZoomIn className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-4 gap-3">
-            {[0, 1, 2, 3].map((idx) => (
+          {/* Reference-Style Album Navigation Bar: ←  ▬ • • •  → */}
+          {slideCount > 1 && (
+            <div className="mt-3.5 flex items-center justify-between px-1">
               <button
-                key={idx}
                 type="button"
-                onClick={() => setActiveThumb(idx)}
-                className={`flex aspect-square items-center justify-center border bg-[var(--color-surface-alt)] text-[10px] tracking-[0.12em] text-[var(--color-muted)] uppercase transition ${
-                  activeThumb === idx
-                    ? 'border-[var(--color-ink)] text-[var(--color-ink)]'
-                    : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
-                }`}
+                onClick={() => goToSlide(activeThumb - 1)}
+                aria-label="Previous product photo"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-brand-rose)]"
               >
-                {product.images[idx] ? (
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <div className="flex items-center gap-2">
+                {galleryImages.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => goToSlide(idx)}
+                    aria-label={`View photo ${idx + 1}`}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      activeThumb === idx
+                        ? 'w-6 bg-[var(--color-ink)]'
+                        : 'w-1.5 bg-[var(--color-border-strong)] hover:bg-[var(--color-brand-rose)]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => goToSlide(activeThumb + 1)}
+                aria-label="Next product photo"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-brand-rose)]"
+              >
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Desktop Thumbnail Strip */}
+          {galleryImages.length > 1 && (
+            <div className="mt-3 hidden grid-cols-4 gap-3 sm:grid">
+              {galleryImages.slice(0, 8).map((imgUrl, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => goToSlide(idx)}
+                  className={`flex aspect-square items-center justify-center overflow-hidden rounded-xl border bg-[var(--color-surface-alt)] transition ${
+                    activeThumb === idx
+                      ? 'border-[var(--color-brand-rose)] ring-1 ring-[var(--color-brand-rose)]'
+                      : 'border-[var(--color-border)] opacity-75 hover:border-[var(--color-border-strong)] hover:opacity-100'
+                  }`}
+                >
                   <img
-                    src={product.images[idx]}
-                    alt={`${product.title} view ${idx + 1}`}
+                    src={imgUrl}
+                    alt={`${product.title} thumbnail ${idx + 1}`}
                     className="h-full w-full object-cover"
                   />
-                ) : (
-                  <span>View 0{idx + 1}</span>
-                )}
-              </button>
-            ))}
-          </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* RIGHT COLUMN: Info, Sibling Linking, Matrix/Bulk Order, Pickup & Accordions */}
         <div className="space-y-6 lg:col-span-7">
           <div>
             <div className="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-muted)] uppercase">
-              PHAMILASH · {product.categorySlug.replaceAll('-', ' ')}
+              PHAMI LASH · {product.categorySlug.replaceAll('-', ' ')}
             </div>
             <h1 className="mt-1.5 text-2xl font-semibold tracking-[0.06em] text-[var(--color-ink)] uppercase sm:text-3xl">
               {product.title}
@@ -269,27 +338,52 @@ export default function ProductDetailClient({
               </p>
             )}
 
-            {/* Star Rating Anchor */}
-            <a
-              href="#reviews"
-              className="mt-2.5 inline-flex items-center gap-2 text-xs hover:opacity-75"
-            >
-              <span className="inline-flex items-center gap-0.5 text-[var(--color-star)]">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <Star key={n} className="h-3.5 w-3.5 fill-current" />
-                ))}
-              </span>
-              <span className="font-semibold text-[var(--color-ink)]">
-                {product.ratingAverage.toFixed(1)}
-              </span>
-              <span className="text-[var(--color-muted)] underline">
-                {product.reviewCount} reviews
-              </span>
-            </a>
+            {/* Star Rating + Save Tray on ONE compact row */}
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <a
+                href="#reviews"
+                className="inline-flex items-center gap-1.5 text-xs hover:opacity-75"
+              >
+                <span className="inline-flex items-center gap-0.5 text-[var(--color-star)]">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star key={n} className="h-3.5 w-3.5 fill-current" />
+                  ))}
+                </span>
+                <span className="font-semibold text-[var(--color-ink)]">
+                  {product.ratingAverage.toFixed(1)}
+                </span>
+                <span className="text-[var(--color-muted)] underline">
+                  {product.reviewCount} reviews
+                </span>
+              </a>
 
-            {/* Price & SKU */}
+              {activeVariant && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    storefrontStore.toggleFavorite({
+                      slug: product.slug,
+                      title: product.title,
+                      priceUsdCents: activeVariant.priceUsdCents,
+                      defaultVariantId: activeVariant.id,
+                      image: product.images[0],
+                    })
+                  }
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition ${
+                    isSaved
+                      ? 'border-[var(--color-brand-rose)] bg-[var(--color-canvas-blush)] text-[var(--color-brand-rose)]'
+                      : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]'
+                  }`}
+                >
+                  <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                  <span>{isSaved ? 'Saved' : 'Save Tray'}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Price & Stock Badge (SKU hidden from customer view) */}
             {activeVariant && (
-              <div className="mt-4 flex flex-wrap items-baseline gap-3">
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
                 <span
                   data-testid="pdp-price"
                   className={`text-2xl font-semibold ${
@@ -310,13 +404,7 @@ export default function ProductDetailClient({
                   </span>
                 )}
                 <span
-                  data-testid="pdp-sku"
-                  className="font-mono text-xs text-[var(--color-muted)]"
-                >
-                  SKU: {activeVariant.sku}
-                </span>
-                <span
-                  className={`px-2 py-0.5 text-[10px] font-semibold tracking-[0.08em] uppercase ${
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.08em] uppercase ${
                     matrix.isOutOfStock
                       ? 'bg-red-50 text-[var(--color-danger)]'
                       : 'bg-emerald-50 text-[var(--color-success)]'
@@ -375,10 +463,10 @@ export default function ProductDetailClient({
                         <a
                           key={fanType}
                           href={`/products/${sib.slug}`}
-                          className={`border px-3.5 py-2 text-xs font-medium transition ${
+                          className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition ${
                             isCurrent
                               ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
-                              : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
+                              : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)]'
                           }`}
                         >
                           {fanType}
@@ -404,15 +492,15 @@ export default function ProductDetailClient({
                         <a
                           key={colorName}
                           href={`/products/${sib.slug}`}
-                          className={`inline-flex items-center gap-2 border px-3.5 py-2 text-xs font-medium transition ${
+                          className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium transition ${
                             isCurrent
                               ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
-                              : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
+                              : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)]'
                           }`}
                         >
                           {sib.siblingColorHex && (
                             <span
-                              className="h-3.5 w-3.5 border border-white/70"
+                              className="h-3.5 w-3.5 rounded-full border border-white/70"
                               style={{ backgroundColor: sib.siblingColorHex }}
                             />
                           )}
@@ -428,15 +516,15 @@ export default function ProductDetailClient({
 
           {/* MODE SWITCHER: Standard Selector vs. Quick Bulk / Matrix Order */}
           {supportsMatrixBulk && (
-            <div className="grid grid-cols-2 border border-[var(--color-border-strong)]">
+            <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--color-border-strong)] bg-white p-1">
               <button
                 type="button"
                 data-testid="pdp-tab-standard"
                 onClick={() => setOrderMode('standard')}
-                className={`flex h-10 items-center justify-center gap-2 text-[11px] font-semibold tracking-[0.12em] uppercase transition ${
+                className={`flex h-9 items-center justify-center gap-2 rounded-lg text-[11px] font-semibold tracking-[0.12em] uppercase transition ${
                   orderMode === 'standard'
-                    ? 'bg-[var(--color-ink)] text-white'
-                    : 'bg-white text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]'
+                    ? 'bg-[var(--color-ink)] text-white shadow-xs'
+                    : 'bg-transparent text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -446,10 +534,10 @@ export default function ProductDetailClient({
                 type="button"
                 data-testid="pdp-tab-matrix"
                 onClick={() => setOrderMode('matrix')}
-                className={`flex h-10 items-center justify-center gap-2 border-l border-[var(--color-border-strong)] text-[11px] font-semibold tracking-[0.12em] uppercase transition ${
+                className={`flex h-9 items-center justify-center gap-2 rounded-lg text-[11px] font-semibold tracking-[0.12em] uppercase transition ${
                   orderMode === 'matrix'
-                    ? 'bg-[var(--color-ink)] text-white'
-                    : 'bg-white text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]'
+                    ? 'bg-[var(--color-ink)] text-white shadow-xs'
+                    : 'bg-transparent text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]'
                 }`}
               >
                 <Grid className="h-3.5 w-3.5" />
@@ -487,10 +575,10 @@ export default function ProductDetailClient({
                             ),
                           )
                         }
-                        className={`min-w-[48px] border px-3.5 py-2 text-xs font-medium transition ${
+                        className={`min-w-[48px] rounded-lg border px-3.5 py-2 text-xs font-medium transition ${
                           opt.selected
                             ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
-                            : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
+                            : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)]'
                         }`}
                       >
                         {opt.value}
@@ -526,12 +614,12 @@ export default function ProductDetailClient({
                             ),
                           )
                         }
-                        className={`min-w-[48px] border px-3.5 py-2 text-xs font-medium transition ${
+                        className={`min-w-[48px] rounded-lg border px-3.5 py-2 text-xs font-medium transition ${
                           !opt.exists
                             ? 'cursor-not-allowed border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-muted)] line-through opacity-40'
                             : opt.selected
                               ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
-                              : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
+                              : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)]'
                         }`}
                       >
                         {opt.value}
@@ -567,14 +655,14 @@ export default function ProductDetailClient({
                             ),
                           )
                         }
-                        className={`border px-3 py-2 text-xs font-medium transition ${
+                        className={`rounded-lg border px-3 py-2 text-xs font-medium transition ${
                           !opt.exists
                             ? 'cursor-not-allowed border-[var(--color-border)] bg-[var(--color-surface-alt)] text-[var(--color-muted)] line-through opacity-40'
                             : opt.selected
                               ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
                               : !opt.inStock
                                 ? 'border-dashed border-[var(--color-danger)] bg-white text-[var(--color-danger)]'
-                                : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
+                                : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)]'
                         }`}
                       >
                         {opt.value}
@@ -585,9 +673,59 @@ export default function ProductDetailClient({
                 </div>
               )}
 
+              {/* Salon Bulk Savings Quick-Select Tier Pills (CRO & Rebuy Accelerator) */}
+              {activeVariant && !matrix.isOutOfStock && (
+                <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3.5">
+                  <div className="mb-2 flex items-center justify-between text-[11px]">
+                    <span className="inline-flex items-center gap-1.5 font-semibold tracking-[0.12em] text-[var(--color-ink)] uppercase">
+                      <Tag className="h-3.5 w-3.5 text-[var(--color-brand-rose)]" />
+                      Buy More, Save More
+                    </span>
+                    <span className="font-light text-[var(--color-muted)]">Auto-applied in Cart</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[
+                      { qty: 1, label: '1 Box', badge: 'Standard', pct: 0 },
+                      { qty: 3, label: '3+ Boxes', badge: 'Save 5%', pct: 5 },
+                      { qty: 6, label: '6+ Boxes', badge: 'Save 10%', pct: 10 },
+                      { qty: 12, label: '12+ Pack', badge: 'Save 15%', pct: 15 },
+                    ].map((tier) => {
+                      const active =
+                        (tier.qty === 1 && quantity < 3) ||
+                        (tier.qty === 3 && quantity >= 3 && quantity < 6) ||
+                        (tier.qty === 6 && quantity >= 6 && quantity < 12) ||
+                        (tier.qty === 12 && quantity >= 12);
+                      return (
+                        <button
+                          key={tier.qty}
+                          type="button"
+                          onClick={() => setQuantity(tier.qty)}
+                          className={`flex flex-col items-center rounded-xl border px-2 py-2 text-center transition ${
+                            active
+                              ? 'border-[var(--color-brand-rose)] bg-white shadow-xs ring-1 ring-[var(--color-brand-rose)]'
+                              : 'border-[var(--color-border)] bg-white/70 hover:border-[var(--color-brand-accent)]'
+                          }`}
+                        >
+                          <span className="text-[11px] font-semibold text-[var(--color-ink)]">
+                            {tier.label}
+                          </span>
+                          <span
+                            className={`mt-0.5 text-[10px] font-semibold ${
+                              tier.pct > 0 ? 'text-[var(--color-brand-rose)]' : 'text-[var(--color-muted)]'
+                            }`}
+                          >
+                            {tier.badge}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Quantity & Primary CTA (Add to Cart OR Notify Me When Available) */}
               {activeVariant && (
-                <div className="space-y-3 pt-2">
+                <div className="space-y-3 pt-1">
                   {matrix.isOutOfStock ? (
                     <button
                       type="button"
@@ -600,32 +738,21 @@ export default function ProductDetailClient({
                           optionLabel: activeVariant.optionLabel ?? activeVariant.sku,
                         })
                       }
-                      className="flex h-12 w-full items-center justify-center gap-2 border border-[var(--color-ink)] bg-white text-xs font-semibold tracking-[0.16em] text-[var(--color-ink)] uppercase transition hover:bg-[var(--color-ink)] hover:text-white"
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[var(--color-ink)] bg-white text-xs font-semibold tracking-[0.16em] text-[var(--color-ink)] uppercase transition hover:bg-[var(--color-ink)] hover:text-white"
                     >
                       <Bell className="h-4 w-4" />
                       Notify Me When Available
                     </button>
                   ) : (
                     <div className="flex flex-col gap-3 sm:flex-row">
-                      <div className="inline-flex h-12 items-center justify-between overflow-hidden rounded-full border border-[var(--color-border-strong)] bg-white sm:w-32">
-                        <button
-                          type="button"
-                          onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                          aria-label="Decrease quantity"
-                          className="flex h-full w-10 items-center justify-center hover:bg-[var(--color-surface-alt)]"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="text-xs font-semibold">{quantity}</span>
-                        <button
-                          type="button"
-                          onClick={() => setQuantity((q) => Math.min(99, q + 1))}
-                          aria-label="Increase quantity"
-                          className="flex h-full w-10 items-center justify-center hover:bg-[var(--color-surface-alt)]"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      <QuantityInput
+                        size="lg"
+                        min={1}
+                        max={999}
+                        value={quantity}
+                        onChange={setQuantity}
+                        className="h-12 w-full shrink-0 overflow-hidden rounded-full border border-[var(--color-border-strong)] bg-white sm:w-36"
+                      />
 
                       <button
                         type="button"
@@ -633,7 +760,7 @@ export default function ProductDetailClient({
                         onClick={() =>
                           storefrontStore.addItem(activeVariant.id, quantity, true)
                         }
-                        className="focal-btn h-12 flex-1 rounded-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
+                        className="focal-btn h-12 w-full shrink-0 rounded-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)] sm:w-auto sm:flex-1"
                       >
                         Add to Cart —{' '}
                         {formatMoneyFromUsdCents(
@@ -650,14 +777,16 @@ export default function ProductDetailClient({
 
           {/* Local Pickup Availability (Flagged) */}
           {flags.enableLocalPickup && activeVariant && (
-            <div className="flex items-start gap-2.5 border-t border-[var(--color-border)] pt-4 text-xs">
+            <div className="flex items-start gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3.5 text-xs">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-success)]" />
               <div>
                 <div className="font-medium text-[var(--color-ink)]">
-                  Pickup available at <strong>PHAMILASH STUDIO WAREHOUSE</strong>
+                  Pickup available at{' '}
+                  <strong>PHAMI LASH SHOWROOM — HO CHI MINH CITY (GO VAP)</strong>
                 </div>
                 <div className="mt-0.5 font-light text-[var(--color-muted)]">
-                  Usually ready in 24 hours
+                  Visiting Vietnam? Order online &amp; pick up with $0 shipping. Ready in 2–4 hours
+                  (Mon–Sat, 9:00 AM – 6:00 PM ICT).
                 </div>
                 <button
                   type="button"
@@ -667,9 +796,9 @@ export default function ProductDetailClient({
                       variantLabel: activeVariant.optionLabel ?? activeVariant.sku,
                     })
                   }
-                  className="mt-1.5 text-xs font-medium text-[var(--color-ink)] underline hover:opacity-70"
+                  className="mt-2 inline-flex items-center rounded-full border border-[var(--color-border-strong)] bg-white px-3 py-1 text-[11px] font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
                 >
-                  View store information
+                  View showroom &amp; directions
                 </button>
               </div>
             </div>
@@ -762,45 +891,64 @@ export default function ProductDetailClient({
             </Accordion.Item>
           </Accordion.Root>
 
-          {/* Share Row */}
-          <div className="flex flex-wrap items-center gap-4 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold tracking-[0.12em] text-[var(--color-muted)] uppercase">
-              <Share2 className="h-3.5 w-3.5" />
-              Share
-            </span>
-            <a
-              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:underline"
-            >
-              Facebook
-            </a>
-            <a
-              href={`https://pinterest.com/pin/create/button/?url=${encodeURIComponent(shareUrl)}&description=${shareTitle}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:underline"
-            >
-              Pinterest
-            </a>
-            <a
-              href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${shareTitle}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:underline"
-            >
-              Twitter
-            </a>
-            <a
-              href={`mailto:?subject=${shareTitle}&body=${encodeURIComponent(shareUrl)}`}
-              className="text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:underline"
-            >
-              Email
-            </a>
-          </div>
+          {/* Share Row (Official Circular Social Icons + Copy Link) */}
+          <SocialShareBar url={shareUrl} title={product.title} />
         </div>
       </div>
+
+      {/* Fullscreen Lightbox Gallery Modal */}
+      <Dialog.Root open={lightboxOpen} onOpenChange={setLightboxOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-black/80 backdrop-blur-xs" />
+          <Dialog.Content
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            className="fixed inset-4 z-50 flex flex-col items-center justify-center focus:outline-none sm:inset-8"
+          >
+            <Dialog.Title className="sr-only">{product.title} photo gallery</Dialog.Title>
+            <Dialog.Close
+              aria-label="Close zoom view"
+              className="absolute top-0 right-0 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/30"
+            >
+              <X className="h-5 w-5" />
+            </Dialog.Close>
+
+            <div className="relative flex max-h-[82vh] max-w-4xl items-center justify-center">
+              {galleryImages[activeThumb] && (
+                <img
+                  src={galleryImages[activeThumb]}
+                  alt={`${product.title} zoomed view ${activeThumb + 1}`}
+                  className="max-h-[80vh] w-auto rounded-2xl object-contain shadow-2xl"
+                />
+              )}
+            </div>
+
+            {slideCount > 1 && (
+              <div className="mt-4 flex items-center gap-4 rounded-full bg-white/15 px-4 py-2 text-white backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => goToSlide(activeThumb - 1)}
+                  aria-label="Previous photo"
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/20"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+                <span className="text-xs font-medium">
+                  {activeThumb + 1} / {slideCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => goToSlide(activeThumb + 1)}
+                  aria-label="Next photo"
+                  className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/20"
+                >
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* Recently Viewed Studio Supplies Strip */}
       {recentlyViewed.filter((item) => item.slug !== product.slug).length > 0 && (
@@ -845,7 +993,7 @@ export default function ProductDetailClient({
       {showStickyBar && activeVariant && !matrix.isOutOfStock && (
         <div
           data-testid="pdp-sticky-buy-bar"
-          className="animate-focal-fade-up fixed right-0 bottom-0 left-0 z-30 border-t border-[var(--color-border)] bg-white/95 px-4 py-3 shadow-[0_-10px_28px_rgba(34,32,31,0.12)] backdrop-blur-md sm:px-6 lg:px-10 xl:px-12"
+          className="animate-focal-fade-up fixed right-0 bottom-0 left-0 z-30 border-t border-[var(--color-border)] bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(34,32,31,0.12)] backdrop-blur-md sm:px-6 lg:px-10 xl:px-12"
         >
           <div className="flex w-full items-center justify-between gap-4">
             <div className="min-w-0">

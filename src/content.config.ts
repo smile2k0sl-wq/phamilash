@@ -10,7 +10,7 @@ const blog = defineCollection({
     category: z.string(),
     publishedAt: z.string(),
     readTimeMinutes: z.number(),
-    author: z.string().default('Phamilash Editorial Team'),
+    author: z.string().default('Phami Lash Editorial Team'),
   }),
 });
 

@@ -1,54 +1,55 @@
 /* ==========================================================================
-   PHAMILASH DESIGN TOKENS — GLAMR.COM.AU LUXURY ROSE & ESPRESSO PALETTE
+   PHAMI LASH DESIGN TOKENS — OFFICIAL PHAMI LASH BURGUNDY, BLUSH & ESPRESSO
    Isolated in one file (and live-editable via /mi-tam -> Cài đặt & Thương hiệu)
+   Official Logo Kit Palette: Burgundy #8F3855 · Blush #E4A3B5 · Espresso #22201F
    ========================================================================== */
 
 :root {
-  /* Core Palette (glamr.com.au inspired: porcelain cream, rose blush, warm espresso) */
-  --color-bg: #fcf7f5;
-  --color-canvas-blush: #fbebef;
+  /* Core Palette (warm porcelain cream, soft blush, deep espresso) */
+  --color-bg: #fcf8f7;
+  --color-canvas-blush: #faeef2;
   --color-surface: #ffffff;
-  --color-surface-alt: #fdf5f6;
-  --color-media-frame: #f6e4e8;
-  --color-surface-media: #f6e4e8;
+  --color-surface-alt: #fdf6f8;
+  --color-media-frame: #f6e5eb;
+  --color-surface-media: #f6e5eb;
   --color-ink: #22201f;
-  --color-muted: #6b6461;
+  --color-muted: #6b6360;
 
   /* Chrome Surfaces (Cross-brand, Announcement, Sticky Header, Footer) */
-  --color-crossbar-bg: #fbebef;
+  --color-crossbar-bg: #faeef2;
   --color-crossbar-text: #22201f;
   --color-crossbar-border: rgba(34, 32, 31, 0.12);
-  --color-announcement-bg: #9e4861;
+  --color-announcement-bg: #752b44;
   --color-announcement-text: #ffffff;
   --color-chrome-bg: #22201f;
   --color-chrome-text: #ffffff;
-  --color-chrome-border: #3a3533;
+  --color-chrome-border: #3a3433;
 
-  /* Brand Signature Rose Accents (glamr.com.au) */
-  --color-brand-rose: #b05772;
-  --color-brand-rose-hover: #9e4861;
-  --color-brand-rose-deep: #9e4861;
-  --color-brand-accent: #e08aa1;
-  --color-brand-link: #c9738d;
-  --color-brand-pastel: #f3cdd8;
-  --color-accent-highlight: #f3cdd8;
-  --color-accent-soft: #fbebef;
+  /* Brand Signature Accents (Harmonized with Official Phami Lash Logo Kit) */
+  --color-brand-rose: #8f3855;
+  --color-brand-rose-hover: #752b44;
+  --color-brand-rose-deep: #622238;
+  --color-brand-accent: #e4a3b5;
+  --color-brand-link: #8f3855;
+  --color-brand-pastel: #f4d7e0;
+  --color-accent-highlight: #f4d7e0;
+  --color-accent-soft: #faeef2;
 
   /* Borders */
-  --color-border: #eadce0;
-  --color-border-strong: #c9b5bc;
+  --color-border: #ecdfe4;
+  --color-border-strong: #cbb6be;
 
   /* Buttons */
-  --color-btn-primary-bg: #b05772;
-  --color-btn-primary-hover: #9e4861;
+  --color-btn-primary-bg: #8f3855;
+  --color-btn-primary-hover: #752b44;
   --color-btn-primary-text: #ffffff;
   --color-btn-inverse-bg: #ffffff;
   --color-btn-inverse-text: #22201f;
 
   /* Semantic Status & Merchandising */
-  --color-sale: #b05772;
+  --color-sale: #8f3855;
   --color-danger: #c4364b;
-  --color-sold-out: #f3cdd8;
+  --color-sold-out: #f4d7e0;
   --color-star: #e4a94c;
   --color-success: #2e9e7b;
 

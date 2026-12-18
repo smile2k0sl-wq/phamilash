@@ -18,6 +18,9 @@ playwright-report/
 test-results/
 coverage/
 
+# Local data imports & exports (large archives/spreadsheets)
+data-import/
+
 # OS & Editor
 .DS_Store
 Thumbs.db

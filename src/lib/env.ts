@@ -24,12 +24,18 @@ export interface CloudflareWorkerEnv {
   META_TEST_EVENT_CODE?: string;
   TIKTOK_EVENTS_ACCESS_TOKEN?: string;
   TIKTOK_TEST_EVENT_CODE?: string;
+  // Phase 5 Security (Cloudflare Turnstile) & Optional Sapo Sync
+  PUBLIC_TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  SAPO_STORE_DOMAIN?: string;
+  SAPO_API_KEY?: string;
+  SAPO_API_SECRET?: string;
 }
 
 type EnvLike = Record<string, string | undefined>;
 
-/** Resolves optional Phase 4 tracking vars from Worker env first, then process.env. */
-function readTrackingEnv(cfEnv: EnvLike, pEnv: EnvLike) {
+/** Resolves optional Phase 4 & Phase 5 vars from Worker env first, then process.env. */
+function readOptionalPhaseEnv(cfEnv: EnvLike, pEnv: EnvLike) {
   const pick = (key: string) => cfEnv[key] ?? pEnv[key];
   return {
     PUBLIC_GTM_ID: pick('PUBLIC_GTM_ID'),
@@ -40,6 +46,11 @@ function readTrackingEnv(cfEnv: EnvLike, pEnv: EnvLike) {
     META_TEST_EVENT_CODE: pick('META_TEST_EVENT_CODE'),
     TIKTOK_EVENTS_ACCESS_TOKEN: pick('TIKTOK_EVENTS_ACCESS_TOKEN'),
     TIKTOK_TEST_EVENT_CODE: pick('TIKTOK_TEST_EVENT_CODE'),
+    PUBLIC_TURNSTILE_SITE_KEY: pick('PUBLIC_TURNSTILE_SITE_KEY'),
+    TURNSTILE_SECRET_KEY: pick('TURNSTILE_SECRET_KEY'),
+    SAPO_STORE_DOMAIN: pick('SAPO_STORE_DOMAIN'),
+    SAPO_API_KEY: pick('SAPO_API_KEY'),
+    SAPO_API_SECRET: pick('SAPO_API_SECRET'),
   };
 }
 
@@ -55,7 +66,7 @@ export async function getWorkerEnv(): Promise<CloudflareWorkerEnv> {
     if (typeof process !== 'undefined' && process.env) {
       return {
         ...cfEnv,
-        ...readTrackingEnv(cfEnv as unknown as EnvLike, process.env),
+        ...readOptionalPhaseEnv(cfEnv as unknown as EnvLike, process.env),
         PAYPAL_CLIENT_ID: cfEnv.PAYPAL_CLIENT_ID ?? process.env.PAYPAL_CLIENT_ID,
         PAYPAL_CLIENT_SECRET:
           cfEnv.PAYPAL_CLIENT_SECRET ?? process.env.PAYPAL_CLIENT_SECRET,
@@ -70,7 +81,7 @@ export async function getWorkerEnv(): Promise<CloudflareWorkerEnv> {
         RESEND_FROM_EMAIL:
           cfEnv.RESEND_FROM_EMAIL ??
           process.env.RESEND_FROM_EMAIL ??
-          'Phamilash Orders <orders@phamilash.com>',
+          'Phami Lash Orders <orders@phamilash.com>',
       };
     }
     return cfEnv;
@@ -78,7 +89,7 @@ export async function getWorkerEnv(): Promise<CloudflareWorkerEnv> {
     const pEnv = typeof process !== 'undefined' ? process.env : {};
     return {
       DATA_SOURCE: pEnv.DATA_SOURCE ?? 'mock',
-      SITE_NAME: 'Phamilash',
+      SITE_NAME: 'Phami Lash',
       PUBLIC_SITE_URL: pEnv.PUBLIC_SITE_URL ?? 'http://127.0.0.1:4321',
       PAYPAL_CLIENT_ID: pEnv.PAYPAL_CLIENT_ID,
       PAYPAL_CLIENT_SECRET: pEnv.PAYPAL_CLIENT_SECRET,
@@ -88,8 +99,8 @@ export async function getWorkerEnv(): Promise<CloudflareWorkerEnv> {
       STRIPE_WEBHOOK_SECRET: pEnv.STRIPE_WEBHOOK_SECRET,
       RESEND_API_KEY: pEnv.RESEND_API_KEY,
       RESEND_FROM_EMAIL:
-        pEnv.RESEND_FROM_EMAIL ?? 'Phamilash Orders <orders@phamilash.com>',
-      ...readTrackingEnv({}, pEnv),
+        pEnv.RESEND_FROM_EMAIL ?? 'Phami Lash Orders <orders@phamilash.com>',
+      ...readOptionalPhaseEnv({}, pEnv),
     };
   }
 }

@@ -45,7 +45,7 @@ export default function CookieConsentBanner() {
       data-testid="cookie-consent-banner"
       role="dialog"
       aria-label="Cookie preferences"
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-[var(--color-border)] bg-[var(--color-surface)] py-4 shadow-[0_-8px_30px_rgba(34,32,31,0.12)]"
+      className="fixed inset-x-0 bottom-0 z-[60] border-t border-[var(--color-border)] bg-[var(--color-surface)] pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(34,32,31,0.12)]"
     >
       <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

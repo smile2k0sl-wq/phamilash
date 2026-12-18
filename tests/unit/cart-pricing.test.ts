@@ -44,4 +44,20 @@ describe('Server-Side Cart Pricing (Zero Client Price Trust)', () => {
     expect(calc.shippingUsdCents).toBe(0);
     expect(calc.totalUsdCents).toBe(15600);
   });
+
+  it('computes $0.00 shipping when shippingMethod is pickup regardless of threshold', async () => {
+    const variantLookup = await repo.getVariantBySku('PM-SS-BLK-5D-CC-12MM');
+    expect(variantLookup).not.toBeNull();
+
+    const calc = await calculateServerCart(
+      repo,
+      [{ variantId: variantLookup!.variant.id, quantity: 1 }],
+      { displayCurrency: 'USD', shippingMethod: 'pickup' },
+    );
+
+    // 1 * $42.00 = $42.00 (4200 cents), normally $12.00 shipping, $0.00 for pickup
+    expect(calc.subtotalUsdCents).toBe(4200);
+    expect(calc.shippingUsdCents).toBe(0);
+    expect(calc.totalUsdCents).toBe(4200);
+  });
 });

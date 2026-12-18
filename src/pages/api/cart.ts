@@ -25,7 +25,7 @@ export const POST: APIRoute = async ({ request }) => {
       )
       .map((item) => ({
         variantId: item.variantId,
-        quantity: Math.min(99, Math.floor(item.quantity)),
+        quantity: Math.min(999, Math.floor(item.quantity)),
       }));
 
     const market = getCountryMarket(body.countryIso2 ?? 'US');

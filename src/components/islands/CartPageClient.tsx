@@ -1,5 +1,6 @@
 import { useEffect, useState, type SyntheticEvent } from 'react';
-import { Image as ImageIcon, Lock, Minus, Plus, ShoppingBag, Truck } from 'lucide-react';
+import { Image as ImageIcon, Lock, ShoppingBag, Truck } from 'lucide-react';
+import QuantityInput from '../storefront/QuantityInput';
 import type { ServerCartCalculation } from '../../lib/utils/cart-pricing';
 import { formatMoneyFromUsdCents } from '../../lib/utils/currency';
 import { storefrontStore, useStorefront } from '../../lib/store/storefront-store';
@@ -42,7 +43,7 @@ export default function CartPageClient() {
         </p>
         <a
           href="/collections/all"
-          className="mt-6 inline-flex h-12 items-center justify-center bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90"
+          className="focal-btn mt-6 inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
         >
           Continue Shopping
         </a>
@@ -51,15 +52,15 @@ export default function CartPageClient() {
   }
 
   return (
-    <div className="mx-auto max-w-[var(--container-max)] px-4 py-10 sm:px-6 lg:px-8">
+    <div className="w-full px-4 py-10 sm:px-6 lg:px-10 xl:px-12">
       <h1 className="text-center text-3xl font-semibold tracking-[0.1em] uppercase">
         YOUR CART
       </h1>
 
       {serverCart && (
-        <div className="mx-auto mt-6 max-w-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-4 text-center text-xs">
+        <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-4 text-center text-xs shadow-[var(--shadow-sm)]">
           <div className="flex items-center justify-center gap-2">
-            <Truck className="h-4 w-4" />
+            <Truck className="h-4 w-4 text-[var(--color-brand-rose)]" />
             {serverCart.freeShippingProgress.unlocked ? (
               <span className="font-semibold text-[var(--color-success)]">
                 FREE standard shipping unlocked for {serverCart.freeShippingProgress.zone.name}!
@@ -77,9 +78,9 @@ export default function CartPageClient() {
               </span>
             )}
           </div>
-          <div className="mt-2 h-1.5 w-full bg-[var(--color-border)]">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--color-border)]">
             <div
-              className="h-full bg-[var(--color-ink)]"
+              className="h-full rounded-full bg-[var(--color-brand-rose)] transition-all duration-300"
               style={{ width: `${serverCart.freeShippingProgress.percent}%` }}
             />
           </div>
@@ -90,8 +91,12 @@ export default function CartPageClient() {
         <div className="divide-y divide-[var(--color-border)] border-t border-[var(--color-border)] lg:col-span-8">
           {serverCart?.lines.map((line) => (
             <div key={line.variantId} className="flex flex-wrap items-center gap-4 py-5">
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
-                <ImageIcon className="h-5 w-5 opacity-35" />
+              <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
+                {line.imageUrl ? (
+                  <img src={line.imageUrl} alt={line.title} className="h-full w-full object-cover" />
+                ) : (
+                  <ImageIcon className="h-5 w-5 opacity-35" />
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <a
@@ -101,30 +106,24 @@ export default function CartPageClient() {
                   {line.title}
                 </a>
                 <div className="mt-1 text-xs font-light text-[var(--color-muted)]">
-                  {line.optionLabel} · <span className="font-mono">{line.sku}</span>
+                  {line.optionLabel}
                 </div>
                 <div className="mt-1 text-xs font-semibold">
                   {formatMoneyFromUsdCents(line.unitPriceUsdCents, market.currencyCode)} each
                 </div>
               </div>
 
-              <div className="inline-flex items-center border border-[var(--color-border-strong)]">
-                <button
-                  type="button"
-                  onClick={() => storefrontStore.updateQuantity(line.variantId, line.quantity - 1)}
-                  className="flex h-9 w-9 items-center justify-center hover:bg-[var(--color-surface-alt)]"
-                >
-                  <Minus className="h-3.5 w-3.5" />
-                </button>
-                <span className="w-10 text-center text-xs font-semibold">{line.quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => storefrontStore.updateQuantity(line.variantId, line.quantity + 1)}
-                  className="flex h-9 w-9 items-center justify-center hover:bg-[var(--color-surface-alt)]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
-              </div>
+              <QuantityInput
+                size="md"
+                min={0}
+                max={999}
+                value={line.quantity}
+                onChange={(next) => storefrontStore.updateQuantity(line.variantId, next)}
+                decreaseLabel={`Decrease quantity for ${line.title}`}
+                increaseLabel={`Increase quantity for ${line.title}`}
+                inputLabel={`Quantity for ${line.title}`}
+                className="overflow-hidden rounded-full border border-[var(--color-border-strong)] bg-white"
+              />
 
               <div className="w-24 text-right text-sm font-semibold">
                 {formatMoneyFromUsdCents(line.lineTotalUsdCents, market.currencyCode)}
@@ -141,13 +140,13 @@ export default function CartPageClient() {
               value={orderNote}
               onChange={(e) => storefrontStore.setOrderNote(e.target.value)}
               placeholder="Special delivery notes or salon invoice details..."
-              className="mt-2 w-full border border-[var(--color-border-strong)] p-3 text-xs focus:border-[var(--color-ink)] focus:outline-none"
+              className="mt-2 w-full rounded-lg border border-[var(--color-border-strong)] bg-white p-3.5 text-xs focus:border-[var(--color-brand-rose)] focus:outline-none"
             />
           </div>
         </div>
 
         <aside className="lg:col-span-4">
-          <div className="border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-6">
+          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-6 shadow-[var(--shadow-sm)]">
             <h2 className="text-xs font-semibold tracking-[0.16em] uppercase">
               Order Summary
             </h2>
@@ -158,11 +157,11 @@ export default function CartPageClient() {
                 value={couponInput}
                 onChange={(e) => setCouponInput(e.target.value)}
                 placeholder="Promo code (WELCOME10)"
-                className="h-10 flex-1 border border-[var(--color-border-strong)] bg-white px-3 text-xs uppercase placeholder:normal-case focus:border-[var(--color-ink)] focus:outline-none"
+                className="h-10 flex-1 rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-xs uppercase placeholder:normal-case focus:border-[var(--color-brand-rose)] focus:outline-none"
               />
               <button
                 type="submit"
-                className="h-10 border border-[var(--color-ink)] bg-white px-4 text-xs font-semibold tracking-[0.1em] uppercase hover:bg-[var(--color-ink)] hover:text-white"
+                className="h-10 rounded-full border border-[var(--color-ink)] bg-white px-4 text-xs font-semibold tracking-[0.1em] uppercase transition hover:bg-[var(--color-ink)] hover:text-white"
               >
                 Apply
               </button>
@@ -208,7 +207,7 @@ export default function CartPageClient() {
 
                 <a
                   href="/checkout"
-                  className="mt-4 flex h-12 w-full items-center justify-center gap-2 bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase hover:opacity-90"
+                  className="focal-btn mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
                 >
                   <Lock className="h-3.5 w-3.5" />
                   Proceed to Checkout

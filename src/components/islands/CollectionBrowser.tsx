@@ -209,7 +209,7 @@ export default function CollectionBrowser({
                     type="button"
                     data-testid={`filter-dimension-${dim}`}
                     onClick={() => toggleFacet('dimension', dim)}
-                    className={`border px-2.5 py-1 text-xs transition ${
+                    className={`rounded-lg border px-2.5 py-1 text-xs transition ${
                       active
                         ? 'border-[var(--color-ink)] bg-[var(--color-ink)] font-semibold text-white'
                         : 'border-[var(--color-border-strong)] bg-white font-light text-[var(--color-ink)] hover:border-[var(--color-ink)]'
@@ -243,7 +243,7 @@ export default function CollectionBrowser({
                     type="button"
                     data-testid={`filter-curl-${curl}`}
                     onClick={() => toggleFacet('curl', curl)}
-                    className={`min-w-[38px] border px-2.5 py-1 text-xs transition ${
+                    className={`min-w-[38px] rounded-lg border px-2.5 py-1 text-xs transition ${
                       active
                         ? 'border-[var(--color-ink)] bg-[var(--color-ink)] font-semibold text-white'
                         : 'border-[var(--color-border-strong)] bg-white font-light text-[var(--color-ink)] hover:border-[var(--color-ink)]'
@@ -306,7 +306,7 @@ export default function CollectionBrowser({
                     key={len}
                     type="button"
                     onClick={() => toggleFacet('length', len)}
-                    className={`border px-2.5 py-1 text-xs transition ${
+                    className={`rounded-lg border px-2.5 py-1 text-xs transition ${
                       active
                         ? 'border-[var(--color-ink)] bg-[var(--color-ink)] font-semibold text-white'
                         : 'border-[var(--color-border-strong)] bg-white font-light text-[var(--color-ink)] hover:border-[var(--color-ink)]'
@@ -347,7 +347,7 @@ export default function CollectionBrowser({
                     minPriceUsd: val === '' ? undefined : Math.max(0, Number(val)),
                   }));
                 }}
-                className="mt-1 h-9 w-full border border-[var(--color-border-strong)] px-2.5 text-xs focus:border-[var(--color-ink)] focus:outline-none"
+                className="mt-1 h-10 w-full rounded-lg border border-[var(--color-border-strong)] px-3.5 text-xs focus:border-[var(--color-ink)] focus:outline-none"
               />
             </div>
             <div>
@@ -366,7 +366,7 @@ export default function CollectionBrowser({
                     maxPriceUsd: val === '' ? undefined : Math.max(0, Number(val)),
                   }));
                 }}
-                className="mt-1 h-9 w-full border border-[var(--color-border-strong)] px-2.5 text-xs focus:border-[var(--color-ink)] focus:outline-none"
+                className="mt-1 h-10 w-full rounded-lg border border-[var(--color-border-strong)] px-3.5 text-xs focus:border-[var(--color-ink)] focus:outline-none"
               />
             </div>
           </div>
@@ -378,35 +378,33 @@ export default function CollectionBrowser({
   return (
     <div className="w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-12 xl:px-12">
       {/* Top Toolbar: Mobile Filter Button + Count + 8-Mode Sort Dropdown */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-y border-[var(--color-border)] py-3.5">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileFilterOpen(true)}
-            className="inline-flex h-9 items-center gap-2 border border-[var(--color-border-strong)] px-3.5 text-xs font-semibold tracking-[0.12em] text-[var(--color-ink)] uppercase hover:border-[var(--color-ink)] lg:hidden"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>Filters</span>
-            {activeChips.length > 0 && (
-              <span className="bg-[var(--color-ink)] px-1.5 py-0.5 text-[10px] text-white">
-                {activeChips.length}
-              </span>
-            )}
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[var(--color-border)] py-3 lg:gap-4 lg:py-3.5">
+        <button
+          type="button"
+          onClick={() => setMobileFilterOpen(true)}
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-xs font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase hover:border-[var(--color-ink)] lg:hidden"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <span>Filters</span>
+          {activeChips.length > 0 && (
+            <span className="rounded-full bg-[var(--color-ink)] px-1.5 py-0.5 text-[10px] leading-none text-white">
+              {activeChips.length}
+            </span>
+          )}
+        </button>
 
-          <span
-            data-testid="collection-product-count"
-            className="text-xs font-light text-[var(--color-muted)]"
-          >
-            Showing <strong className="font-semibold text-[var(--color-ink)]">{filteredProducts.length}</strong>{' '}
-            {filteredProducts.length === 1 ? 'product' : 'products'}
-          </span>
-        </div>
+        <span
+          data-testid="collection-product-count"
+          className="order-last mt-0 w-full text-[11px] font-light text-[var(--color-muted)] lg:order-first lg:w-auto lg:text-xs"
+        >
+          <strong className="font-semibold text-[var(--color-ink)]">{filteredProducts.length}</strong>{' '}
+          {filteredProducts.length === 1 ? 'product' : 'products'}
+        </span>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 lg:flex-none">
           <label
             htmlFor="collection-sort"
-            className="text-[11px] font-semibold tracking-[0.12em] text-[var(--color-muted)] uppercase"
+            className="hidden text-[11px] font-semibold tracking-[0.12em] text-[var(--color-muted)] uppercase sm:inline"
           >
             Sort by:
           </label>
@@ -420,7 +418,7 @@ export default function CollectionBrowser({
                 sort: e.target.value as CollectionSortOption,
               }))
             }
-            className="h-10 rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-xs font-medium text-[var(--color-ink)] focus:border-[var(--color-brand-rose)] focus:outline-none"
+            className="h-10 min-w-0 max-w-[195px] flex-1 rounded-lg border border-[var(--color-border-strong)] bg-white pr-8 pl-3 text-xs font-medium sm:flex-none text-[var(--color-ink)] focus:border-[var(--color-brand-rose)] focus:outline-none"
           >
             {COLLECTION_SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -439,7 +437,7 @@ export default function CollectionBrowser({
               key={chip.label}
               type="button"
               onClick={chip.onRemove}
-              className="inline-flex items-center gap-1.5 border border-[var(--color-ink)] bg-[var(--color-surface-alt)] px-2.5 py-1 text-[11px] font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-ink)] hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-ink)] bg-[var(--color-surface-alt)] px-3 py-1 text-[11px] font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-ink)] hover:text-white"
             >
               <span>{chip.label}</span>
               <X className="h-3 w-3" />
@@ -482,7 +480,7 @@ export default function CollectionBrowser({
 
         <div className="min-w-0">
           {filteredProducts.length === 0 ? (
-            <div className="border border-[var(--color-border)] bg-[var(--color-surface-alt)] px-6 py-16 text-center">
+            <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] px-6 py-16 text-center">
               <p className="text-sm font-semibold tracking-[0.12em] uppercase">
                 No products match your selected filters
               </p>
@@ -492,7 +490,7 @@ export default function CollectionBrowser({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="mt-5 h-10 bg-[var(--color-btn-primary-bg)] px-6 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:opacity-90"
+                className="mt-5 h-10 rounded-lg bg-[var(--color-btn-primary-bg)] px-6 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:opacity-90"
               >
                 Reset Filters
               </button>
@@ -522,12 +520,16 @@ export default function CollectionBrowser({
       <Dialog.Root open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content className="fixed top-0 bottom-0 left-0 z-50 flex w-[88vw] max-w-sm flex-col bg-white text-[var(--color-ink)] shadow-[var(--shadow-drawer)] focus:outline-none">
+          <Dialog.Content
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            className="fixed top-0 bottom-0 left-0 z-50 flex w-[88vw] max-w-sm flex-col bg-white text-[var(--color-ink)] shadow-[var(--shadow-drawer)] focus:outline-none"
+          >
             <div className="flex items-center justify-between border-b border-[var(--color-border)] px-5 py-4">
               <Dialog.Title className="text-xs font-semibold tracking-[0.16em] uppercase">
                 Filters ({filteredProducts.length})
               </Dialog.Title>
-              <Dialog.Close aria-label="Close filters" className="p-1">
+              <Dialog.Close aria-label="Close filters" className="rounded-lg p-1">
                 <X className="h-5 w-5" />
               </Dialog.Close>
             </div>
@@ -536,14 +538,14 @@ export default function CollectionBrowser({
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="h-11 flex-1 border border-[var(--color-ink)] text-xs font-semibold tracking-[0.12em] uppercase"
+                className="h-11 flex-1 rounded-lg border border-[var(--color-ink)] text-xs font-semibold tracking-[0.12em] uppercase"
               >
                 Clear
               </button>
               <button
                 type="button"
                 onClick={() => setMobileFilterOpen(false)}
-                className="h-11 flex-1 bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.12em] text-white uppercase"
+                className="h-11 flex-1 rounded-lg bg-[var(--color-btn-primary-bg)] text-xs font-semibold tracking-[0.12em] text-white uppercase"
               >
                 View ({filteredProducts.length})
               </button>

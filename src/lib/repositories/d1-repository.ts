@@ -1,5 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
-import { eq, desc, asc, inArray } from 'drizzle-orm';
+import { and, eq, desc, asc, inArray } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { ensureD1Initialized } from '../../db/bootstrap';
 import {
@@ -120,24 +120,24 @@ export class D1Repository implements CommerceRepository {
     const db = await this.getDb();
     const productIds = rows.map((r) => r.id);
 
-    const [catRows, variantRowGroups, reviewRowGroups] = await Promise.all([
-      db.select().from(categories),
-      Promise.all(
-        chunkArray(productIds).map((chunk) =>
-          db
-            .select()
-            .from(productVariants)
-            .where(inArray(productVariants.productId, chunk)),
-        ),
-      ),
-      Promise.all(
-        chunkArray(productIds).map((chunk) =>
-          db.select().from(reviews).where(inArray(reviews.productId, chunk)),
-        ),
-      ),
-    ]);
-    const variantRows = variantRowGroups.flat();
-    const reviewRows = reviewRowGroups.flat();
+    const [catRows, variantRows, reviewRows] =
+      productIds.length > D1_PARAM_CHUNK_SIZE
+        ? await Promise.all([
+            db.select().from(categories),
+            db.select().from(productVariants),
+            db.select().from(reviews),
+          ])
+        : await Promise.all([
+            db.select().from(categories),
+            db
+              .select()
+              .from(productVariants)
+              .where(inArray(productVariants.productId, productIds)),
+            db
+              .select()
+              .from(reviews)
+              .where(inArray(reviews.productId, productIds)),
+          ]);
 
     const catSlugById = new Map(catRows.map((c) => [c.id, c.slug]));
     const variantsByProduct = new Map<string, ProductVariant[]>();
@@ -191,7 +191,7 @@ export class D1Repository implements CommerceRepository {
         isBestSeller: row.isBestSeller,
         salesRank: row.salesRank,
         seoMeta: safeJson<SeoMeta>(row.seoMetaJson, {
-          title: `${row.title} | Phamilash`,
+          title: `${row.title} | Phami Lash`,
           description: row.description.slice(0, 155),
         }),
         createdAt: row.createdAt,
@@ -260,11 +260,62 @@ export class D1Repository implements CommerceRepository {
   }
 
   async getFeaturedProducts(limit = 8): Promise<Product[]> {
-    const all = await this.getProducts();
-    return all
-      .filter((p) => p.isFeatured)
-      .sort((a, b) => a.salesRank - b.salesRank)
-      .slice(0, limit);
+    const db = await this.getDb();
+    const featuredRows = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.status, 'active'), eq(products.isFeatured, true)))
+      .orderBy(asc(products.salesRank))
+      .limit(limit);
+    if (featuredRows.length >= limit) {
+      return this.hydrateProducts(featuredRows);
+    }
+    const fallbackRows = await db
+      .select()
+      .from(products)
+      .where(eq(products.status, 'active'))
+      .orderBy(asc(products.salesRank))
+      .limit(limit);
+    return this.hydrateProducts(fallbackRows);
+  }
+
+  async getProductsByCategorySlugs(
+    slugs: string[],
+    limitPerCategory = 8,
+  ): Promise<Record<string, Product[]>> {
+    const db = await this.getDb();
+    const catRows = await db.select().from(categories);
+    const catBySlug = new Map(catRows.map((c) => [c.slug, c]));
+
+    const rowGroups = await Promise.all(
+      slugs.map(async (slug) => {
+        const cat = catBySlug.get(slug);
+        if (!cat) return [slug, [] as ProductRow[]] as const;
+        const rows = await db
+          .select()
+          .from(products)
+          .where(and(eq(products.status, 'active'), eq(products.categoryId, cat.id)))
+          .orderBy(asc(products.salesRank))
+          .limit(limitPerCategory);
+        return [slug, rows] as const;
+      }),
+    );
+
+    const uniqueRowsMap = new Map<string, ProductRow>();
+    for (const [, rows] of rowGroups) {
+      for (const r of rows) uniqueRowsMap.set(r.id, r);
+    }
+
+    const hydrated = await this.hydrateProducts(Array.from(uniqueRowsMap.values()));
+    const byId = new Map(hydrated.map((p) => [p.id, p]));
+
+    const result: Record<string, Product[]> = {};
+    for (const [slug, rows] of rowGroups) {
+      result[slug] = rows
+        .map((r) => byId.get(r.id))
+        .filter((p): p is Product => Boolean(p));
+    }
+    return result;
   }
 
   async getProductBySlug(slug: string): Promise<Product | null> {
@@ -740,7 +791,7 @@ export class D1Repository implements CommerceRepository {
         isBestSeller: input.isBestSeller ?? false,
         salesRank: input.salesRank ?? 50,
         seoMetaJson: JSON.stringify({
-          title: `${input.title.trim()} | Phamilash`,
+          title: `${input.title.trim()} | Phami Lash`,
           description: (input.description ?? '').slice(0, 155),
         }),
         createdAt: now,

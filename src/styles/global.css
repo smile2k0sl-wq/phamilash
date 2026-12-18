@@ -8,7 +8,41 @@
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: clip;
+    overflow-anchor: none;
+  }
+
+  body {
+    overflow-x: clip;
+    overflow-anchor: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  /* Prevent iOS Safari & Chrome iOS automatic viewport zoom when tapping <16px inputs */
+  @media (hover: none) and (pointer: coarse) {
+    input:not([type='checkbox']):not([type='radio']),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+  @supports (-webkit-touch-callout: none) {
+    input:not([type='checkbox']):not([type='radio']),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
   }
 
   h1,
@@ -37,14 +71,21 @@
   }
 }
 
-/* Floating bottom widgets lift cleanly above PDP Sticky Buy Bar so nothing overlaps */
+/* Floating bottom widgets lift cleanly above PDP Sticky Buy Bar & iPhone Home Indicator */
 .floating-dock-left,
 .floating-dock-right {
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
   transition: bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 640px) {
+  .floating-dock-left,
+  .floating-dock-right {
+    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 html.has-sticky-buy-bar .floating-dock-left,
 html.has-sticky-buy-bar .floating-dock-right {
-  bottom: 5.5rem;
+  bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* ==========================================================================
@@ -245,7 +286,29 @@ html.has-sticky-buy-bar .floating-dock-right {
   display: none;
 }
 
+/* Storefront directional right-arrow: 45deg upward tilt -> horizontal on hover/focus/active */
+.phm-arrow {
+  display: inline-block;
+  transform: rotate(-45deg);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.phm-arrow:hover,
+.phm-arrow:active,
+a:hover .phm-arrow,
+a:active .phm-arrow,
+a:focus-visible .phm-arrow,
+button:hover .phm-arrow,
+button:active .phm-arrow,
+button:focus-visible .phm-arrow,
+.group:hover .phm-arrow,
+.group:active .phm-arrow {
+  transform: rotate(0deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .phm-arrow {
+    transition: none;
+  }
   .animate-focal-fade-up,
   .animate-focal-mega,
   .animate-drawer-right,

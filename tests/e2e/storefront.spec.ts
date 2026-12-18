@@ -29,7 +29,6 @@ test.describe('Phase 1 Acceptance — Full Storefront E2E Journeys', () => {
     await page.goto('/');
     await expect(page.getByTestId('announcement-bar')).toBeVisible();
     await expect(page.getByTestId('hero-slider')).toBeVisible();
-    await expect(page.getByTestId('category-quick-strip')).toBeVisible();
     await expect(page.getByTestId('featured-product-carousel')).toBeVisible();
     await expect(page.getByTestId('stem-and-tiers-section')).toBeVisible();
     await expect(page.getByTestId('split-promo-banner')).toBeVisible();

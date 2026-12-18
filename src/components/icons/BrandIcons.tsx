@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { Check, Link2, Mail, Share2 } from 'lucide-react';
+
 export function FacebookIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
@@ -24,6 +27,14 @@ export function PinterestIcon({ className = 'h-4 w-4' }: { className?: string })
   );
 }
 
+export function XTwitterIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
+
 export function YouTubeIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
@@ -37,6 +48,92 @@ export function TikTokIcon({ className = 'h-4 w-4' }: { className?: string }) {
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
       <path d="M19.6 7.5a4.8 4.8 0 0 1-3.4-1.4 4.7 4.7 0 0 1-1.3-3.1h-3v12.4a2.7 2.7 0 1 1-2.7-2.7c.3 0 .6 0 .8.1V9.7a5.8 5.8 0 1 0 5 5.7V9.2a7.7 7.7 0 0 0 4.6 1.5V7.5z" />
     </svg>
+  );
+}
+
+export function SocialShareBar({
+  url,
+  title,
+}: {
+  url: string;
+  title: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const encodedUrl = encodeURIComponent(url);
+  const encodedTitle = encodeURIComponent(title);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // clipboard unavailable
+    }
+  };
+
+  const btnCls =
+    'focal-btn inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] transition hover:border-[var(--color-brand-rose)] hover:bg-[var(--color-brand-rose)] hover:text-white';
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="mr-1 inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-[var(--color-muted)] uppercase">
+        <Share2 className="h-3.5 w-3.5" />
+        Share
+      </span>
+      <a
+        href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Share on Facebook"
+        title="Share on Facebook"
+        className={btnCls}
+      >
+        <FacebookIcon className="h-3.5 w-3.5" />
+      </a>
+      <a
+        href={`https://pinterest.com/pin/create/button/?url=${encodedUrl}&description=${encodedTitle}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Share on Pinterest"
+        title="Share on Pinterest"
+        className={btnCls}
+      >
+        <PinterestIcon className="h-3.5 w-3.5" />
+      </a>
+      <a
+        href={`https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Share on X"
+        title="Share on X"
+        className={btnCls}
+      >
+        <XTwitterIcon className="h-3.5 w-3.5" />
+      </a>
+      <a
+        href={`mailto:?subject=${encodedTitle}&body=${encodedUrl}`}
+        aria-label="Share via Email"
+        title="Share via Email"
+        className={btnCls}
+      >
+        <Mail className="h-3.5 w-3.5" />
+      </a>
+      <button
+        type="button"
+        onClick={handleCopy}
+        aria-label="Copy link"
+        title={copied ? 'Link copied!' : 'Copy link'}
+        className={`focal-btn inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition ${
+          copied
+            ? 'border-[var(--color-success)] bg-[var(--color-success)] text-white'
+            : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]'
+        }`}
+      >
+        {copied ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+        <span>{copied ? 'Copied' : 'Copy'}</span>
+      </button>
+    </div>
   );
 }
 
@@ -59,16 +156,20 @@ export function PaymentBadgesStrip() {
       aria-label="Accepted official payment methods"
     >
       {OFFICIAL_PAYMENT_BADGES.map((badge) => (
-        <img
+        <span
           key={badge.id}
-          src={badge.src}
-          alt={badge.label}
           title={badge.label}
-          width={42}
-          height={26}
-          loading="lazy"
-          className="h-[26px] w-[42px] rounded-[5px] bg-white/95 object-contain shadow-sm ring-1 ring-white/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
-        />
+          className="inline-flex h-[26px] w-[42px] overflow-hidden rounded-[5px] shadow-xs ring-1 ring-white/15 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+        >
+          <img
+            src={badge.src}
+            alt={badge.label}
+            width={42}
+            height={26}
+            loading="lazy"
+            className="h-full w-full scale-[1.04] object-cover"
+          />
+        </span>
       ))}
     </div>
   );

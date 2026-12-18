@@ -8,7 +8,7 @@ import type {
 
 export type JsonLdObject = Record<string, unknown>;
 
-export const BRAND_NAME = 'Phamilash';
+export const BRAND_NAME = 'Phami Lash';
 
 export const DEFAULT_SAME_AS: readonly string[] = [
   'https://facebook.com/tawalashes',
@@ -47,6 +47,7 @@ export function buildOrganizationJsonLd(
     name: LEGAL_ENTITY.brandName,
     legalName: LEGAL_ENTITY.legalNameEn,
     url: `${base}/`,
+    logo: `${base}/brand/phami-lash-refined-burgundy-registered.png`,
     email: LEGAL_ENTITY.supportEmail,
     telephone: LEGAL_ENTITY.hotlineInternational,
     taxID: LEGAL_ENTITY.taxId,
@@ -297,7 +298,7 @@ export function buildArticleJsonLd(post: ArticleInput, siteUrl: string): JsonLdO
     inLanguage: 'en',
     author: {
       '@type': 'Person',
-      name: post.author ?? 'Phamilash Editorial Team',
+      name: post.author ?? 'Phami Lash Editorial Team',
     },
     publisher: {
       '@type': 'Organization',

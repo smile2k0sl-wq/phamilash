@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { resolveCommerceRepository } from '../../lib/repositories';
+import { isHoneypotTriggered, verifyTurnstileToken } from '../../lib/security/turnstile';
 
 export const POST: APIRoute = async ({ request }) => {
   try {
@@ -9,7 +10,27 @@ export const POST: APIRoute = async ({ request }) => {
       rating?: number;
       title?: string;
       body?: string;
+      turnstileToken?: string;
+      website?: string;
     };
+
+    if (isHoneypotTriggered(body as Record<string, unknown>)) {
+      return new Response(JSON.stringify({ ok: true, message: 'Submitted.' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const turnstile = await verifyTurnstileToken({
+      token: body.turnstileToken,
+      remoteIp: request.headers.get('CF-Connecting-IP'),
+    });
+    if (!turnstile.ok) {
+      return new Response(
+        JSON.stringify({ ok: false, error: turnstile.error }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
 
     if (
       !body.productId ||
@@ -36,7 +57,7 @@ export const POST: APIRoute = async ({ request }) => {
       JSON.stringify({
         ok: true,
         review,
-        message: 'Thank you! Your review has been submitted and is awaiting studio approval in /admin.',
+        message: 'Thank you! Your review has been submitted and is awaiting studio moderation.',
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     );

@@ -7,6 +7,8 @@ import {
   CreditCard,
   Gift,
   MapPin,
+  MessageCircle,
+  Phone,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -142,7 +144,9 @@ export default function GlobalModals({ flags }: Props) {
           <Dialog.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
           <Dialog.Content
             data-testid="notify-me-modal"
-            className="animate-modal-in fixed top-1/2 left-1/2 z-50 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[var(--color-border)] bg-white p-6 text-[var(--color-ink)] shadow-[var(--shadow-lg)] focus:outline-none"
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            className="animate-modal-in fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-border)] bg-white p-6 text-[var(--color-ink)] shadow-[var(--shadow-lg)] focus:outline-none"
           >
             <div className="flex items-start justify-between">
               <Dialog.Title className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase">
@@ -155,7 +159,7 @@ export default function GlobalModals({ flags }: Props) {
             </div>
 
             {notifyMeTarget && (
-              <div className="mt-4 border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3 text-xs">
+              <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3 text-xs">
                 <div className="font-semibold text-[var(--color-ink)]">
                   {notifyMeTarget.productTitle}
                 </div>
@@ -212,7 +216,9 @@ export default function GlobalModals({ flags }: Props) {
             <Dialog.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
             <Dialog.Content
               data-testid="bnpl-modal"
-              className="animate-modal-in fixed top-1/2 left-1/2 z-50 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[var(--color-border)] bg-white p-6 text-[var(--color-ink)] shadow-[var(--shadow-lg)] focus:outline-none"
+              onOpenAutoFocus={(e) => e.preventDefault()}
+              onCloseAutoFocus={(e) => e.preventDefault()}
+              className="animate-modal-in fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-border)] bg-white p-6 text-[var(--color-ink)] shadow-[var(--shadow-lg)] focus:outline-none"
             >
               <div className="flex items-start justify-between">
                 <Dialog.Title className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase">
@@ -236,7 +242,7 @@ export default function GlobalModals({ flags }: Props) {
                     (step) => (
                       <div
                         key={step}
-                        className="border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-2.5 text-[11px] font-semibold whitespace-pre-line text-[var(--color-ink)]"
+                        className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-2.5 text-[11px] font-semibold whitespace-pre-line text-[var(--color-ink)]"
                       >
                         {step}
                       </div>
@@ -282,25 +288,55 @@ export default function GlobalModals({ flags }: Props) {
               </div>
 
               <div className="space-y-4 p-5 text-xs">
-                <div className="border border-[var(--color-border)] p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold tracking-[0.1em] uppercase">
-                      PHAMILASH STUDIO WAREHOUSE
+                <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase">
+                      PHAMI LASH SHOWROOM — HO CHI MINH CITY (GO VAP)
                     </span>
-                    <span className="text-[var(--color-success)] font-semibold">
+                    <span className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--color-success)]">
                       Available
                     </span>
                   </div>
-                  <p className="mt-2 flex items-start gap-2 text-[var(--color-muted)]">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      Studio Pickup Hub (Phase 1 Prototype Showcase — toggleable via{' '}
-                      <code>enableLocalPickup</code> feature flag in Phase 2).
-                    </span>
+                  <p className="mt-3 flex items-start gap-2 text-[var(--color-ink)]">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-brand-rose)]" />
+                    <span>{LEGAL_ENTITY.addressEn}</span>
                   </p>
-                  <p className="mt-2 text-[var(--color-muted)]">
-                    Usually ready in <strong>24 hours</strong> · Monday – Friday, 9:00 AM – 5:00 PM
+                  <p className="mt-2.5 leading-relaxed text-[var(--color-muted)]">
+                    Visiting Vietnam? Order online and pick up directly at our Go Vap showroom with{' '}
+                    <strong className="text-[var(--color-ink)]">$0 shipping</strong>. Ready in{' '}
+                    <strong className="text-[var(--color-ink)]">2–4 hours</strong> (Mon–Sat, 9:00 AM
+                    – 6:00 PM ICT).
                   </p>
+
+                  <div className="mt-4 flex flex-col gap-2">
+                    <a
+                      href="https://maps.google.com/?q=497/4+Pham+Van+Chieu+Ward+13+Go+Vap+Ho+Chi+Minh+City+Vietnam"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[var(--color-btn-primary-bg)] px-4 text-[11px] font-semibold tracking-[0.12em] text-white uppercase transition hover:bg-[var(--color-brand-rose-hover)]"
+                    >
+                      <MapPin className="h-3.5 w-3.5" />
+                      Google Maps Directions
+                    </a>
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href={`tel:${LEGAL_ENTITY.hotlineTel}`}
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white px-3 text-[11px] font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        Call / WhatsApp
+                      </a>
+                      <a
+                        href="https://zalo.me/0378702898"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white px-3 text-[11px] font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-brand-rose)] hover:text-[var(--color-brand-rose)]"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Message via Zalo
+                      </a>
+                    </div>
+                  </div>
                 </div>
               </div>
             </Dialog.Content>
@@ -320,7 +356,9 @@ export default function GlobalModals({ flags }: Props) {
             <Dialog.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]" />
             <Dialog.Content
               data-testid="welcome-popup"
-              className="animate-modal-in fixed top-1/2 left-1/2 z-50 w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[var(--color-border)] bg-white p-7 text-center text-[var(--color-ink)] shadow-[var(--shadow-lg)] focus:outline-none"
+              onOpenAutoFocus={(e) => e.preventDefault()}
+              onCloseAutoFocus={(e) => e.preventDefault()}
+              className="animate-modal-in fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[92vw] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-border)] bg-white p-7 text-center text-[var(--color-ink)] shadow-[var(--shadow-lg)] focus:outline-none"
             >
               <button
                 type="button"
@@ -343,7 +381,7 @@ export default function GlobalModals({ flags }: Props) {
               </p>
 
               {welcomeSuccess ? (
-                <div className="mt-5 border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
+                <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900">
                   <div className="font-semibold">{welcomeSuccess}</div>
                   <button
                     type="button"
@@ -351,7 +389,7 @@ export default function GlobalModals({ flags }: Props) {
                       storefrontStore.setCouponCode('WELCOME10');
                       dismissWelcome();
                     }}
-                    className="mt-3 w-full bg-[var(--color-btn-primary-bg)] py-2.5 text-[11px] font-semibold tracking-[0.14em] text-white uppercase"
+                    className="focal-btn mt-3 w-full rounded-full bg-[var(--color-btn-primary-bg)] py-2.5 text-[11px] font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
                   >
                     Apply WELCOME10 &amp; Shop
                   </button>
@@ -477,7 +515,7 @@ export default function GlobalModals({ flags }: Props) {
                       Lash Artist Support
                     </div>
                     <div className="text-[10px] font-light text-white/80">
-                      Mia · Phamilash Studio Concierge
+                      Mia · Phami Lash Studio Concierge
                     </div>
                   </div>
                 </div>
@@ -543,7 +581,7 @@ export default function GlobalModals({ flags }: Props) {
                 directions="/mascots/ballerina-directions.webp"
                 reactions="/mascots/ballerina-reactions.webp"
                 size={80}
-                label="Phamilash Lash Artist Support mascot"
+                label="Phami Lash Lash Artist Support mascot"
                 className="drop-shadow-[0_6px_14px_rgba(34,32,31,0.24)]"
               />
             </div>

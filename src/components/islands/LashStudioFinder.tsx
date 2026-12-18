@@ -50,7 +50,7 @@ function getRecommendation(look: LookId, strength: LashStrength): Recommendation
       curl: 'C / D Curl Mix (9–13mm)',
       diameter: strength === 'fine' ? '0.05mm (3D–4D)' : '0.07mm (5D–6D)',
       tip: 'Alternate 50% Short Stem fans with 50% Classic spikes for soft gap-filling texture in 60 minutes.',
-      href: '/products/premade-volume-fans-short-stem-matte-black',
+      href: '/collections/premade-volume-fans',
     };
   }
   if (look === 'anime') {
@@ -61,7 +61,7 @@ function getRecommendation(look: LookId, strength: LashStrength): Recommendation
       curl: 'C / CC Spikes + C Base',
       diameter: strength === 'fine' ? '0.05mm Spikes' : '0.07mm Closed Spikes',
       tip: 'Place 7–9 tall closed spikes 2–3mm longer than your wispy base layer for crisp manga peaks.',
-      href: '/products/anime-wispy-spiked-lash-tray',
+      href: '/collections/volume',
     };
   }
   return {
@@ -74,10 +74,7 @@ function getRecommendation(look: LookId, strength: LashStrength): Recommendation
     curl: 'D / DD Curl (9–14mm)',
     diameter: strength === 'fine' ? '0.03mm Mega Light' : '0.05mm Ultra-Matte',
     tip: 'Double heat-bonded bases wrap flush around natural lashes without adding glue bulk or stiffness.',
-    href:
-      strength === 'strong'
-        ? '/products/premade-volume-fans-pointy-base-matte-black'
-        : '/products/premade-volume-fans-long-stem-matte-black',
+    href: '/collections/premade-volume-fans',
   };
 }
 
@@ -89,7 +86,7 @@ export default function LashStudioFinder() {
   return (
     <section
       data-testid="lash-studio-finder"
-      className="w-full px-4 py-14 sm:px-6 lg:px-10 lg:py-16 xl:px-12"
+      className="w-full px-4 py-8 sm:px-6 sm:py-12 lg:px-10 lg:py-16 xl:px-12"
     >
       <div className="overflow-hidden rounded-3xl border border-[var(--color-border)] bg-gradient-to-br from-white via-[#fffafa] to-[var(--color-canvas-blush)] p-6 shadow-[var(--shadow-md)] sm:p-10">
         <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
@@ -200,7 +197,7 @@ export default function LashStudioFinder() {
                 className="focal-btn mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--color-btn-primary-bg)] px-6 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
               >
                 <span>Shop Recommended Trays</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="phm-arrow h-3.5 w-3.5" />
               </a>
             </div>
           </div>

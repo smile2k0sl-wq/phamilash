@@ -2,6 +2,7 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
 import type { ServerCartCalculation } from '../../lib/utils/cart-pricing';
 import { COUNTRY_MARKETS, formatMoneyFromUsdCents } from '../../lib/utils/currency';
+import QuantityInput from '../storefront/QuantityInput';
 import { storefrontStore, useStorefront } from '../../lib/store/storefront-store';
 
 interface PaymentConfigResponse {
@@ -17,9 +18,9 @@ export default function MockCheckoutClient() {
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfigResponse | null>(
     null,
   );
-  const [shippingMethod, setShippingMethod] = useState<'standard' | 'express'>(
-    'standard',
-  );
+  const [shippingMethod, setShippingMethod] = useState<
+    'standard' | 'express' | 'pickup'
+  >('standard');
   const [paymentMethod, setPaymentMethod] = useState<'paypal' | 'stripe'>(
     'paypal',
   );
@@ -69,7 +70,7 @@ export default function MockCheckoutClient() {
         </h1>
         <a
           href="/collections/all"
-          className="mt-6 inline-flex h-12 items-center justify-center bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.16em] text-white uppercase"
+          className="focal-btn mt-6 inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
         >
           Shop Lash Supplies
         </a>
@@ -78,9 +79,11 @@ export default function MockCheckoutClient() {
   }
 
   const shippingCents = serverCart
-    ? shippingMethod === 'express'
-      ? serverCart.freeShippingProgress.zone.expressRateUsdCents
-      : serverCart.shippingUsdCents
+    ? shippingMethod === 'pickup'
+      ? 0
+      : shippingMethod === 'express'
+        ? serverCart.freeShippingProgress.zone.expressRateUsdCents
+        : serverCart.shippingUsdCents
     : 0;
 
   const finalUsdCents = serverCart
@@ -207,40 +210,44 @@ export default function MockCheckoutClient() {
               </div>
               <div className="sm:col-span-2">
                 <label className="text-[11px] font-semibold tracking-[0.1em] uppercase">
-                  Street Address
+                  Street Address {shippingMethod === 'pickup' ? '(Optional for Pickup)' : ''}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={shippingMethod !== 'pickup'}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="1200 Congress Ave, Suite 4B"
+                  placeholder={
+                    shippingMethod === 'pickup'
+                      ? 'Optional — Picking up at HCMC Go Vap Showroom'
+                      : '1200 Congress Ave, Suite 4B'
+                  }
                   className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="text-[11px] font-semibold tracking-[0.1em] uppercase">
-                  City
+                  City {shippingMethod === 'pickup' ? '(Optional)' : ''}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={shippingMethod !== 'pickup'}
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="Austin"
+                  placeholder={shippingMethod === 'pickup' ? 'Ho Chi Minh City' : 'Austin'}
                   className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="text-[11px] font-semibold tracking-[0.1em] uppercase">
-                  Postal / ZIP Code
+                  Postal / ZIP Code {shippingMethod === 'pickup' ? '(Optional)' : ''}
                 </label>
                 <input
                   type="text"
-                  required
+                  required={shippingMethod !== 'pickup'}
                   value={postalCode}
                   onChange={(e) => setPostalCode(e.target.value)}
-                  placeholder="78701"
+                  placeholder={shippingMethod === 'pickup' ? '700000' : '78701'}
                   className="mt-1 h-12 w-full rounded-lg border border-[var(--color-border-strong)] bg-white px-3.5 text-sm focus:border-[var(--color-brand-rose)] focus:outline-none"
                 />
               </div>
@@ -303,6 +310,29 @@ export default function MockCheckoutClient() {
                       'USD',
                     )}{' '}
                     USD
+                  </span>
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[var(--color-border-strong)] bg-white p-4 transition hover:border-[var(--color-brand-rose)]">
+                  <span className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="shippingMethod"
+                      checked={shippingMethod === 'pickup'}
+                      onChange={() => setShippingMethod('pickup')}
+                      className="accent-[var(--color-ink)]"
+                    />
+                    <span>
+                      <strong className="block font-semibold uppercase">
+                        Store Showroom Pickup — Ho Chi Minh City
+                      </strong>
+                      <span className="text-[var(--color-muted)]">
+                        497/4 Pham Van Chieu, Go Vap · Ready in 2–4 hours (Mon–Sat, 9 AM – 6 PM ICT)
+                      </span>
+                    </span>
+                  </span>
+                  <span className="font-semibold text-[var(--color-success)]">
+                    $0.00 FREE
                   </span>
                 </label>
               </div>
@@ -400,9 +430,21 @@ export default function MockCheckoutClient() {
                     >
                       <div>
                         <div className="font-semibold">{line.title}</div>
-                        <div className="text-[var(--color-muted)]">
-                          {line.optionLabel} × {line.quantity}
-                        </div>
+                        <div className="text-[var(--color-muted)]">{line.optionLabel}</div>
+                        <QuantityInput
+                          size="sm"
+                          min={0}
+                          max={999}
+                          value={
+                            items.find((i) => i.variantId === line.variantId)?.quantity ??
+                            line.quantity
+                          }
+                          onChange={(next) => storefrontStore.updateQuantity(line.variantId, next)}
+                          decreaseLabel={`Decrease quantity for ${line.title}`}
+                          increaseLabel={`Increase quantity for ${line.title}`}
+                          inputLabel={`Quantity for ${line.title}`}
+                          className="mt-2 overflow-hidden rounded-full border border-[var(--color-border-strong)] bg-white"
+                        />
                       </div>
                       <div className="font-semibold whitespace-nowrap">
                         {formatMoneyFromUsdCents(line.lineTotalUsdCents, 'USD')}
@@ -412,7 +454,7 @@ export default function MockCheckoutClient() {
                 </ul>
 
                 {orderNote && (
-                  <div className="mt-3 border border-[var(--color-border)] bg-white p-3 text-xs">
+                  <div className="mt-3 rounded-lg border border-[var(--color-border)] bg-white p-3 text-xs">
                     <span className="font-semibold uppercase">Order Note:</span>{' '}
                     {orderNote}
                   </div>

@@ -2,6 +2,9 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroSlider from '../components/islands/HeroSlider';
 import FeaturedProductCarousel from '../components/islands/FeaturedProductCarousel';
+import HomeCategoryShowcase, {
+  type CategoryShowcaseTab,
+} from '../components/islands/HomeCategoryShowcase';
 import FeaturedProductInline from '../components/islands/FeaturedProductInline';
 import LashStudioFinder from '../components/islands/LashStudioFinder';
 import TrustBar from '../components/islands/TrustBar';
@@ -11,14 +14,17 @@ import { resolveCommerceRepository } from '../lib/repositories';
 
 const { repo } = await resolveCommerceRepository();
 const [
-  allProducts,
   featuredProducts,
+  categoryMap,
   blogArticles,
   premadeSiblingLinks,
   settings,
 ] = await Promise.all([
-  repo.getProducts(),
-  repo.getFeaturedProducts(12),
+  repo.getFeaturedProducts(16),
+  repo.getProductsByCategorySlugs(
+    ['classic', 'volume', 'tweezers', 'accessories', 'premade-volume-fans'],
+    8,
+  ),
   repo.getBlogArticles(),
   repo.getSiblingProducts('sg-premade-volume-fans'),
   repo.getSiteSettings(),
@@ -27,29 +33,114 @@ const flags = settings.featureFlags;
 const siteUrl = (Astro.site ?? Astro.url).origin;
 const homeJsonLd = [buildOrganizationJsonLd(siteUrl), buildWebsiteJsonLd(siteUrl)];
 
-// Ensure carousel has enough cards to fill 5-6 columns cleanly on ultrawide monitors
-const carouselProducts =
-  featuredProducts.length >= 10 ? featuredProducts : allProducts.slice(0, 12);
+// Interleave core pillars (Premade Fans + Lash Trays + Precision Tweezers + Daily Tools)
+// so shoppers immediately see our full range in Top Selling instead of only one category
+const trayMix = [
+  ...(categoryMap['classic'] ?? []).slice(0, 4),
+  ...(categoryMap['volume'] ?? []).slice(0, 4),
+];
+const interleavedBuckets = [
+  categoryMap['premade-volume-fans'] ?? [],
+  trayMix,
+  categoryMap['tweezers'] ?? [],
+  categoryMap['accessories'] ?? [],
+];
+const seenCarouselIds = new Set<string>();
+const balancedCarousel: typeof featuredProducts = [];
+for (let round = 0; round < 4 && balancedCarousel.length < 12; round++) {
+  for (const bucket of interleavedBuckets) {
+    const item = bucket[round];
+    if (item && !seenCarouselIds.has(item.id) && balancedCarousel.length < 12) {
+      seenCarouselIds.add(item.id);
+      balancedCarousel.push(item);
+    }
+  }
+}
+for (const fp of featuredProducts) {
+  if (!seenCarouselIds.has(fp.id) && balancedCarousel.length < 12) {
+    seenCarouselIds.add(fp.id);
+    balancedCarousel.push(fp);
+  }
+}
+const carouselProducts = balancedCarousel.length > 0 ? balancedCarousel : featuredProducts;
+
+const categoryShowcaseTabs: CategoryShowcaseTab[] = [
+  {
+    id: 'lash-trays',
+    label: 'Lash Trays (Classic & Volume)',
+    eyebrow: 'CASHMERE MATTE · DOUYIN · YY TRAYS',
+    description:
+      '16-row foil-backed Classic, Douyin staggered wispy, YY, and 0.03–0.07mm Volume trays crafted from true-to-curl Korean PBT.',
+    href: '/collections/classic',
+    ctaLabel: 'Shop All Lash Trays',
+    products: trayMix.slice(0, 8),
+  },
+  {
+    id: 'tweezers',
+    label: 'Precision Tweezers',
+    eyebrow: 'HAND-CALIBRATED SURGICAL STEEL',
+    description:
+      'Individually pinch-tested nano-grip volume fan pickup tweezers and slim dolphin isolation tweezers built for zero wrist fatigue.',
+    href: '/collections/tweezers',
+    ctaLabel: 'Shop All Tweezers',
+    products: (categoryMap['tweezers'] ?? []).slice(0, 8),
+  },
+  {
+    id: 'accessories',
+    label: 'Daily Studio Essentials',
+    eyebrow: 'TAPES · HYDROGEL PADS · LIFT SHIELDS',
+    description:
+      'Everyday salon consumables lash artists restock every month — lint-free hydrogel pads, Japanese gentle tape, mirrors, and lash lift shields.',
+    href: '/collections/accessories',
+    ctaLabel: 'Shop All Studio Essentials',
+    products: (categoryMap['accessories'] ?? []).slice(0, 8),
+  },
+  {
+    id: 'premade-fans',
+    label: 'Premade Volume Fans',
+    eyebrow: 'DOUBLE HEAT-BONDED 3D–14D LOOSE FANS',
+    description:
+      '500 to 1,000 ultra-matte featherlight premade fans per box with razor-thin stems for fast full-set speed and 6+ week retention.',
+    href: '/collections/premade-volume-fans',
+    ctaLabel: 'Shop All Premade Fans',
+    products: (categoryMap['premade-volume-fans'] ?? []).slice(0, 8),
+  },
+];
 
 const siblingCounts: Record<string, number> = {};
-for (const p of allProducts) {
+for (const p of [...featuredProducts, ...balancedCarousel]) {
   if (p.siblingGroupId) {
     siblingCounts[p.siblingGroupId] = (siblingCounts[p.siblingGroupId] ?? 0) + 1;
   }
 }
 
-const premadeSiblingProducts = allProducts.filter(
+const matchedSiblings = featuredProducts.filter(
   (p) => p.siblingGroupId === 'sg-premade-volume-fans',
 );
-
-const QUICK_CATEGORIES = [
-  { name: 'Premade Fans', meta: '3D–14D Loose Fans', href: '/collections/premade-volume-fans' },
-  { name: 'Classic Lashes', meta: 'Cashmere 1:1 Matte', href: '/collections/classic' },
-  { name: 'Volume Lashes', meta: '0.03 & 0.05 Pinching', href: '/collections/volume' },
-  { name: 'Flat & Easy Fans', meta: 'Split-Tip & Auto-Bloom', href: '/collections/flat-lashes' },
-  { name: 'Tweezers', meta: 'Hand-Tested Steel', href: '/collections/tweezers' },
-  { name: 'Salon Kits & Sale', meta: 'Save up to 20%', href: '/collections/kits' },
-];
+const inlineShowcaseProducts =
+  matchedSiblings.length > 0 ? matchedSiblings : featuredProducts.slice(0, 6);
+const inlineShowcaseLinks =
+  matchedSiblings.length > 0 && premadeSiblingLinks.length > 0
+    ? premadeSiblingLinks
+    : inlineShowcaseProducts.map((p) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        siblingLabel:
+          p.siblingLabel ??
+          p.title
+            .replace(/\s*[—–]\s*.*$/, '')
+            .replace(/\s*\(.*?\)\s*$/, '')
+            .replace(/\bUltra-Fine\s+/i, '')
+            .trim()
+            .slice(0, 30),
+        siblingFanType: p.siblingFanType,
+        siblingColor: p.siblingColor,
+        siblingColorHex: p.siblingColorHex,
+        primaryImage: p.images[0] ?? '',
+        inStock: p.variants.some((v) => v.isActive && v.stockQuantity > 0),
+      }));
+const inlineInitialSlug = inlineShowcaseProducts[0]?.slug ?? '';
 
 const STEM_GUIDE = [
   {
@@ -57,21 +148,21 @@ const STEM_GUIDE = [
     title: 'Short Stem Fans',
     subtitle: 'Maximum Fluff & Soft Texture',
     desc: 'Wider fan spread close to the root fills sparse gaps effortlessly for airy Russian & Hybrid sets.',
-    href: '/products/premade-volume-fans-short-stem-matte-black',
+    href: '/collections/premade-volume-fans',
   },
   {
     badge: 'EYELINER EFFECT',
     title: 'Long Stem Fans',
     subtitle: 'Dark Lash Line & Extended Retention',
     desc: 'Slender elongated stem increases contact surface against straight or oily natural lashes.',
-    href: '/products/premade-volume-fans-long-stem-matte-black',
+    href: '/collections/premade-volume-fans',
   },
   {
     badge: 'MEGA VOLUME',
     title: 'Pointy Base Fans',
     subtitle: 'Seamless Handmade Russian Wrap',
     desc: 'Needle-fine double heat-bonded taper wraps flush around natural lashes up to 14D.',
-    href: '/products/premade-volume-fans-pointy-base-matte-black',
+    href: '/collections/premade-volume-fans',
   },
 ];
 
@@ -80,7 +171,7 @@ const TESTIMONIALS = [
     name: 'Hannah Miller',
     role: 'Salon Owner · Austin, TX',
     quote:
-      'Switching our 6-chair studio to Phamilash Short Stem Premade Fans cut our volume appointments by 45 minutes while keeping 70%+ retention at week four.',
+      'Switching our 6-chair studio to Phami Lash Short Stem Premade Fans cut our volume appointments by 45 minutes while keeping 70%+ retention at week four.',
   },
   {
     name: 'Chloe Robertson',
@@ -130,36 +221,12 @@ const POPULAR_COLLECTIONS = [
 ];
 ---
 
-<BaseLayout title="Phamilash | Professional Eyelash Extension Supplies">
+<BaseLayout title="Phami Lash | Professional Eyelash Extension Supplies">
   <JsonLd slot="head" data={homeJsonLd} />
   <!-- SECTION 3: Hero Banner Slider (No left/right arrows — smooth dots & swipe like reference) -->
   <HeroSlider client:load slides={settings.heroSlides} />
 
-  <!-- TAILORED SECTION A: Shop by Lash Category Quick Strip (Swipeable on mobile, 6 cols desktop) -->
-  <section
-    data-testid="category-quick-strip"
-    class="border-b border-[var(--color-border)] bg-[var(--color-canvas-blush)] py-5 sm:py-7"
-  >
-    <div class="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
-      <div class="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-6">
-        {QUICK_CATEGORIES.map((cat) => (
-          <a
-            href={cat.href}
-            class="focal-btn group flex min-w-[155px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-[var(--color-border)] bg-white p-3.5 shadow-[var(--shadow-sm)] transition hover:border-[var(--color-brand-rose)] hover:shadow-[var(--shadow-md)] sm:min-w-0 sm:p-4"
-          >
-            <span class="text-xs font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase group-hover:text-[var(--color-brand-rose)]">
-              {cat.name}
-            </span>
-            <span class="mt-1 text-[11px] font-light text-[var(--color-muted)]">
-              {cat.meta}
-            </span>
-          </a>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <!-- SECTION 4: Featured Product Carousel (Multi-column responsive: up to 6 cards on ultrawide) -->
+  <!-- SECTION 4: Top Selling Lash Supplies (Balanced Mix: Premade Fans + Lash Trays + Tweezers + Tools) -->
   <div class="reveal-section">
     <FeaturedProductCarousel
       client:load
@@ -167,6 +234,28 @@ const POPULAR_COLLECTIONS = [
       siblingCounts={siblingCounts}
     />
   </div>
+
+  <!-- SECTION 4B: Shop Essential Studio Lines (Tabbed: Lash Trays · Tweezers · Daily Tools · Premade Fans) -->
+  <div class="reveal-section">
+    <HomeCategoryShowcase
+      client:visible
+      tabs={categoryShowcaseTabs}
+      siblingCounts={siblingCounts}
+    />
+  </div>
+
+  <!-- SECTION 5: High-Converting Quick-Buy Product Spotlight (Instant On-Page Variant Selector & Add-to-Cart) -->
+  {inlineShowcaseProducts.length > 0 && (
+    <div class="reveal-section">
+      <FeaturedProductInline
+        client:load
+        siblingProducts={inlineShowcaseProducts}
+        siblingLinks={inlineShowcaseLinks}
+        initialSlug={inlineInitialSlug}
+        flags={flags}
+      />
+    </div>
+  )}
 
   <!-- ADVANCED BUYER UX: Interactive 5-Second Lash Studio Tray Finder -->
   <div class="reveal-section">
@@ -176,11 +265,11 @@ const POPULAR_COLLECTIONS = [
   <!-- TAILORED SECTION B: Salon Tiered Savings & Premade Fan Stem Comparison (Soft Luxury Cards) -->
   <section
     data-testid="stem-and-tiers-section"
-    class="reveal-section border-t border-[var(--color-border)] bg-[var(--color-canvas-blush)] py-14 lg:py-18"
+    class="reveal-section border-t border-[var(--color-border)] bg-[var(--color-canvas-blush)] py-9 sm:py-14 lg:py-18"
   >
     <div class="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
-      <!-- Tiered Savings Banner Strip -->
-      <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <!-- Tiered Savings Banner Strip (2x2 compact grid on mobile!) -->
+      <div class="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
         {[
           { tier: 'BUY 3+ ITEMS', save: 'SAVE 5%', note: 'Mix & match any lash trays' },
           { tier: 'BUY 6+ ITEMS', save: 'SAVE 10%', note: 'Auto-applied in Cart Drawer' },
@@ -207,10 +296,12 @@ const POPULAR_COLLECTIONS = [
         <h2 class="mt-2 text-2xl font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase sm:text-3xl">
           SHORT STEM · LONG STEM · POINTY BASE
         </h2>
-        <p class="mt-1 text-[11px] text-[var(--color-muted)] md:hidden">Swipe to compare →</p>
       </div>
 
-      <div class="no-scrollbar -mx-4 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 md:mx-0 md:mt-8 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:py-0">
+      <div
+        data-snap-slider="stem-guide"
+        class="no-scrollbar -mx-4 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 md:mx-0 md:mt-8 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:py-0"
+      >
         {STEM_GUIDE.map((stem) => (
           <article class="flex w-[82vw] max-w-[320px] shrink-0 snap-center flex-col rounded-2xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-sm)] transition duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-md)] md:w-auto md:max-w-none md:p-6">
             <span class="w-fit rounded-full bg-[var(--color-canvas-blush)] px-3 py-1 text-[10px] font-semibold tracking-[0.12em] text-[var(--color-brand-rose)] uppercase">
@@ -234,16 +325,30 @@ const POPULAR_COLLECTIONS = [
           </article>
         ))}
       </div>
+      <div data-snap-dots="stem-guide" class="mt-3 flex items-center justify-between px-1 md:hidden">
+        <button type="button" data-snap-prev aria-label="Previous stem card" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-white hover:text-[var(--color-brand-rose)]">←</button>
+        <div class="flex items-center gap-2">
+          {STEM_GUIDE.map((_, idx) => (
+            <button
+              type="button"
+              data-dot-idx={idx}
+              aria-label={`Slide ${idx + 1}`}
+              class={`h-1.5 rounded-full transition-all duration-300 ${idx === 0 ? 'w-6 bg-[var(--color-ink)]' : 'w-1.5 bg-[var(--color-border-strong)]'}`}
+            />
+          ))}
+        </div>
+        <button type="button" data-snap-next aria-label="Next stem card" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-white hover:text-[var(--color-brand-rose)]">→</button>
+      </div>
     </div>
   </section>
 
   <!-- SECTION 5: Split Promotional Banner (Wholesale / Salon Partner Program) -->
   <section
     data-testid="split-promo-banner"
-    class="reveal-section border-t border-[var(--color-border)] bg-white px-4 py-12 sm:px-6 lg:px-10 xl:px-12"
+    class="reveal-section border-t border-[var(--color-border)] bg-white px-4 py-8 sm:px-6 sm:py-12 lg:px-10 xl:px-12"
   >
     <div class="grid w-full overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface-alt)] shadow-[var(--shadow-sm)] lg:grid-cols-2">
-      <div class="flex min-h-[320px] items-center justify-center bg-[var(--color-media-frame)] p-8 text-center lg:min-h-[440px]">
+      <div class="flex min-h-[190px] items-center justify-center bg-[var(--color-media-frame)] p-6 text-center sm:min-h-[280px] lg:min-h-[420px]">
         <div class="text-xs font-medium tracking-[0.16em] text-[var(--color-muted)] uppercase">
           Promotional Image Slot · Salon &amp; Wholesale
         </div>
@@ -261,16 +366,16 @@ const POPULAR_COLLECTIONS = [
           Australia, and Europe. Unlock tiered wholesale pricing up to 25% off, custom tray
           assortments, and priority DHL/FedEx express dispatch directly from Ho Chi Minh City.
         </p>
-        <div class="mt-7 flex flex-wrap gap-3">
+        <div class="mt-6 flex flex-nowrap items-center gap-2 sm:mt-7 sm:gap-3">
           <a
             href="/pages/wholesale"
-            class="focal-btn inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
+            class="focal-btn inline-flex h-11 flex-1 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-3.5 text-[10.5px] font-semibold tracking-[0.08em] whitespace-nowrap text-white uppercase sm:h-12 sm:flex-none sm:px-7 sm:text-xs sm:tracking-[0.14em] hover:bg-[var(--color-brand-rose-hover)]"
           >
             Learn More
           </a>
           <a
             href="/pages/lash-mapping-guide"
-            class="focal-btn inline-flex h-12 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-white px-7 text-xs font-semibold tracking-[0.14em] text-[var(--color-ink)] uppercase hover:border-[var(--color-ink)] hover:bg-[var(--color-ink)] hover:text-white"
+            class="focal-btn inline-flex h-11 flex-1 items-center justify-center rounded-full border border-[var(--color-border-strong)] bg-white px-3.5 text-[10.5px] font-semibold tracking-[0.08em] whitespace-nowrap text-[var(--color-ink)] uppercase sm:h-12 sm:flex-none sm:px-7 sm:text-xs sm:tracking-[0.14em] hover:border-[var(--color-ink)] hover:bg-[var(--color-ink)] hover:text-white"
           >
             Lash Mapping Guides
           </a>
@@ -282,7 +387,7 @@ const POPULAR_COLLECTIONS = [
   <!-- SECTION 6: Testimonials (Horizontal Swipe Carousel on Mobile -> 2/4 Cols Desktop) -->
   <section
     data-testid="testimonials-section"
-    class="reveal-section w-full bg-[var(--color-surface-alt)] px-4 py-12 sm:px-6 lg:px-10 lg:py-20 xl:px-12"
+    class="reveal-section w-full bg-[var(--color-surface-alt)] px-4 py-9 sm:px-6 sm:py-12 lg:px-10 lg:py-18 xl:px-12"
   >
     <div class="text-center">
       <p class="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-brand-rose)] uppercase">
@@ -291,10 +396,12 @@ const POPULAR_COLLECTIONS = [
       <h2 class="mt-2 text-2xl font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase sm:text-3xl">
         TESTIMONIALS
       </h2>
-      <p class="mt-1 text-[11px] text-[var(--color-muted)] md:hidden">Swipe reviews →</p>
     </div>
 
-    <div class="no-scrollbar -mx-4 mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 md:mx-0 md:mt-10 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:py-0 xl:grid-cols-4">
+    <div
+      data-snap-slider="testimonials"
+      class="no-scrollbar -mx-4 mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 md:mx-0 md:mt-10 md:grid md:grid-cols-2 md:gap-6 md:overflow-visible md:px-0 md:py-0 xl:grid-cols-4"
+    >
       {TESTIMONIALS.map((item) => (
         <article class="flex w-[82vw] max-w-[330px] shrink-0 snap-center flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-sm)] transition duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-md)] md:w-auto md:max-w-none">
           <div class="flex aspect-[16/10] items-center justify-center bg-[var(--color-media-frame)] text-[11px] tracking-[0.14em] text-[var(--color-muted)] uppercase">
@@ -317,12 +424,26 @@ const POPULAR_COLLECTIONS = [
         </article>
       ))}
     </div>
+    <div data-snap-dots="testimonials" class="mt-4 flex items-center justify-between px-1 md:hidden">
+      <button type="button" data-snap-prev aria-label="Previous testimonial" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-white hover:text-[var(--color-brand-rose)]">←</button>
+      <div class="flex items-center gap-2">
+        {TESTIMONIALS.map((_, idx) => (
+          <button
+            type="button"
+            data-dot-idx={idx}
+            aria-label={`Testimonial ${idx + 1}`}
+            class={`h-1.5 rounded-full transition-all duration-300 ${idx === 0 ? 'w-6 bg-[var(--color-ink)]' : 'w-1.5 bg-[var(--color-border-strong)]'}`}
+          />
+        ))}
+      </div>
+      <button type="button" data-snap-next aria-label="Next testimonial" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-white hover:text-[var(--color-brand-rose)]">→</button>
+    </div>
   </section>
 
   <!-- SECTION 7: New Arrival Highlight (Anime Lashes) + Single Highlight Customer Quote -->
   <section
     data-testid="new-arrival-section"
-    class="reveal-section border-t border-[var(--color-border)] bg-[var(--color-canvas-blush)] px-4 pt-12 sm:px-6 lg:px-10 xl:px-12"
+    class="reveal-section border-t border-[var(--color-border)] bg-[var(--color-canvas-blush)] px-4 pt-8 sm:px-6 sm:pt-12 lg:px-10 xl:px-12"
   >
     <div class="grid w-full overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-sm)] lg:grid-cols-2">
       <div class="order-2 flex flex-col justify-center px-6 py-12 sm:px-12 lg:order-1 lg:px-14">
@@ -339,15 +460,15 @@ const POPULAR_COLLECTIONS = [
         </p>
         <div class="mt-7">
           <a
-            href="/products/anime-wispy-spiked-lash-tray"
+            href="/collections/premade-volume-fans"
             class="focal-btn inline-flex h-12 items-center justify-center rounded-full bg-[var(--color-btn-primary-bg)] px-8 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-[var(--color-brand-rose-hover)]"
           >
-            Learn More
+            Explore Collection
           </a>
         </div>
       </div>
 
-      <div class="order-1 flex min-h-[320px] items-center justify-center bg-[var(--color-media-frame)] p-8 text-center lg:order-2 lg:min-h-[440px]">
+      <div class="order-1 flex min-h-[190px] items-center justify-center bg-[var(--color-media-frame)] p-6 text-center sm:min-h-[280px] lg:order-2 lg:min-h-[420px]">
         <div class="text-xs font-medium tracking-[0.16em] text-[var(--color-muted)] uppercase">
           New Arrival Showcase Slot · Anime Wispy Collection
         </div>
@@ -372,7 +493,7 @@ const POPULAR_COLLECTIONS = [
   <!-- SECTION 8: Blog Posts (Horizontal Swipe on Mobile -> 3 Cols Desktop) -->
   <section
     data-testid="blog-posts-section"
-    class="reveal-section border-t border-[var(--color-border)] bg-white py-12 lg:py-20"
+    class="reveal-section border-t border-[var(--color-border)] bg-white py-9 sm:py-12 lg:py-18"
   >
     <div class="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
       <div class="text-center">
@@ -382,10 +503,12 @@ const POPULAR_COLLECTIONS = [
         <h2 class="mt-2 text-2xl font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase sm:text-3xl">
           BLOG POSTS
         </h2>
-        <p class="mt-1 text-[11px] text-[var(--color-muted)] md:hidden">Swipe articles →</p>
       </div>
 
-      <div class="no-scrollbar -mx-4 mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 md:mx-0 md:mt-10 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible md:px-0 md:py-0">
+      <div
+        data-snap-slider="blog-posts"
+        class="no-scrollbar -mx-4 mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 md:mx-0 md:mt-10 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible md:px-0 md:py-0"
+      >
         {blogArticles.map((article) => (
           <article class="group flex w-[82vw] max-w-[330px] shrink-0 snap-center flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-sm)] transition duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-md)] md:w-auto md:max-w-none">
             <a
@@ -416,13 +539,27 @@ const POPULAR_COLLECTIONS = [
           </article>
         ))}
       </div>
+      <div data-snap-dots="blog-posts" class="mt-4 flex items-center justify-between px-1 md:hidden">
+        <button type="button" data-snap-prev aria-label="Previous article" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-brand-rose)]">←</button>
+        <div class="flex items-center gap-2">
+          {blogArticles.map((_, idx) => (
+            <button
+              type="button"
+              data-dot-idx={idx}
+              aria-label={`Article ${idx + 1}`}
+              class={`h-1.5 rounded-full transition-all duration-300 ${idx === 0 ? 'w-6 bg-[var(--color-ink)]' : 'w-1.5 bg-[var(--color-border-strong)]'}`}
+            />
+          ))}
+        </div>
+        <button type="button" data-snap-next aria-label="Next article" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-brand-rose)]">→</button>
+      </div>
     </div>
   </section>
 
   <!-- SECTION 9: Popular Collections (Horizontal Swipe on Mobile -> 2/4 Cols Desktop) -->
   <section
     data-testid="popular-collections-section"
-    class="reveal-section border-t border-[var(--color-border)] bg-[var(--color-surface-alt)] py-12 lg:py-20"
+    class="reveal-section border-t border-[var(--color-border)] bg-[var(--color-surface-alt)] py-9 sm:py-12 lg:py-18"
   >
     <div class="w-full px-4 sm:px-6 lg:px-10 xl:px-12">
       <div class="text-center">
@@ -432,10 +569,12 @@ const POPULAR_COLLECTIONS = [
         <h2 class="mt-2 text-2xl font-semibold tracking-[0.08em] text-[var(--color-ink)] uppercase sm:text-3xl">
           POPULAR COLLECTIONS
         </h2>
-        <p class="mt-1 text-[11px] text-[var(--color-muted)] sm:hidden">Swipe collections →</p>
       </div>
 
-      <div class="no-scrollbar -mx-4 mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:py-0 lg:grid-cols-4">
+      <div
+        data-snap-slider="popular-collections"
+        class="no-scrollbar -mx-4 mt-7 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 py-2 sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:py-0 lg:grid-cols-4"
+      >
         {POPULAR_COLLECTIONS.map((col) => (
           <a
             href={col.href}
@@ -457,13 +596,27 @@ const POPULAR_COLLECTIONS = [
           </a>
         ))}
       </div>
+      <div data-snap-dots="popular-collections" class="mt-4 flex items-center justify-between px-1 sm:hidden">
+        <button type="button" data-snap-prev aria-label="Previous collection" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-white hover:text-[var(--color-brand-rose)]">←</button>
+        <div class="flex items-center gap-2">
+          {POPULAR_COLLECTIONS.map((_, idx) => (
+            <button
+              type="button"
+              data-dot-idx={idx}
+              aria-label={`Collection ${idx + 1}`}
+              class={`h-1.5 rounded-full transition-all duration-300 ${idx === 0 ? 'w-6 bg-[var(--color-ink)]' : 'w-1.5 bg-[var(--color-border-strong)]'}`}
+            />
+          ))}
+        </div>
+        <button type="button" data-snap-next aria-label="Next collection" class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--color-ink)] transition hover:bg-white hover:text-[var(--color-brand-rose)]">→</button>
+      </div>
     </div>
   </section>
 
   <!-- SECTION 10: Our Story Section -->
   <section
     data-testid="our-story-section"
-    class="reveal-section border-t border-[var(--color-border)] bg-white py-16 lg:py-20"
+    class="reveal-section border-t border-[var(--color-border)] bg-white py-9 sm:py-14 lg:py-18"
   >
     <div class="grid w-full items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-10 xl:px-12">
       <div class="lg:col-span-5">
@@ -480,7 +633,7 @@ const POPULAR_COLLECTIONS = [
           OUR STORY
         </h2>
         <p class="mt-4 max-w-2xl text-sm font-light leading-relaxed text-[var(--color-muted)]">
-          Phamilash was founded with a single obsession: giving international lash artists direct
+          Phami Lash was founded with a single obsession: giving international lash artists direct
           access to precision-crafted Korean PBT fibers, consistent true-to-chart curls, and
           featherlight heat-bonded premade fans without inflated distributor markups. Operated by
           Long Mi Sai Gon Household Business in Ho Chi Minh City, every batch is hand-inspected
@@ -497,17 +650,6 @@ const POPULAR_COLLECTIONS = [
       </div>
     </div>
   </section>
-
-  <!-- SECTION 11: Featured Product Inline Section -->
-  <div class="reveal-section">
-    <FeaturedProductInline
-      client:load
-      siblingProducts={premadeSiblingProducts}
-      siblingLinks={premadeSiblingLinks}
-      initialSlug="premade-volume-fans-short-stem-matte-black"
-      flags={flags}
-    />
-  </div>
 
   <!-- SECTION 12: Trust Bar (4 Columns synced dynamically with active Shipping Zone) -->
   <div class="reveal-section">

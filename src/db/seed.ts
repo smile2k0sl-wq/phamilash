@@ -242,7 +242,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 1,
     seoMeta: {
-      title: 'Pro Premade Volume Fans Short Stem Matte Black | Phamilash',
+      title: 'Pro Premade Volume Fans Short Stem Matte Black | Phami Lash',
       description: 'Shop 1,000 heat-bonded short stem premade volume lash fans in 3D–14D, C/CC/D/DD curls. Worldwide express shipping.',
     },
     createdAt: '2026-09-10T08:00:00Z',
@@ -300,7 +300,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 3,
     seoMeta: {
-      title: 'Pro Premade Volume Fans Short Stem Dark Brown | Phamilash',
+      title: 'Pro Premade Volume Fans Short Stem Dark Brown | Phami Lash',
       description: 'Soft espresso dark brown short stem premade volume lash fans for natural dimensional sets.',
     },
     createdAt: '2026-10-02T08:00:00Z',
@@ -348,7 +348,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 11,
     seoMeta: {
-      title: 'Pro Premade Volume Fans Short Stem Warm Mocha | Phamilash',
+      title: 'Pro Premade Volume Fans Short Stem Warm Mocha | Phami Lash',
       description: 'Warm mocha short stem premade volume lash fans for soft wispy lash styling.',
     },
     createdAt: '2026-11-12T08:00:00Z',
@@ -394,7 +394,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 2,
     seoMeta: {
-      title: 'Pro Premade Volume Fans Long Stem Matte Black | Phamilash',
+      title: 'Pro Premade Volume Fans Long Stem Matte Black | Phami Lash',
       description: 'Long stem matte black premade volume fans for dramatic dark lash lines and extended retention.',
     },
     createdAt: '2026-09-15T08:00:00Z',
@@ -442,7 +442,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 14,
     seoMeta: {
-      title: 'Pro Premade Volume Fans Long Stem Dark Brown | Phamilash',
+      title: 'Pro Premade Volume Fans Long Stem Dark Brown | Phami Lash',
       description: 'Long stem dark brown premade volume lash fans with effortless bonding base.',
     },
     createdAt: '2026-10-18T08:00:00Z',
@@ -488,7 +488,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 4,
     seoMeta: {
-      title: 'Pro Premade Volume Fans Pointy Base Matte Black | Phamilash',
+      title: 'Pro Premade Volume Fans Pointy Base Matte Black | Phami Lash',
       description: 'Pointy base premade fans in 5D–14D that mimic handmade Russian volume bases.',
     },
     createdAt: '2026-10-08T08:00:00Z',
@@ -542,7 +542,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 5,
     seoMeta: {
-      title: 'Cashmere Classic Lash Tray Matte Black | Phamilash',
+      title: 'Cashmere Classic Lash Tray Matte Black | Phami Lash',
       description: '16-row foil-back cashmere classic lash extensions in C, CC, D curls.',
     },
     createdAt: '2026-08-20T08:00:00Z',
@@ -587,7 +587,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 12,
     seoMeta: {
-      title: 'Cashmere Classic Lash Tray Chocolate Brown | Phamilash',
+      title: 'Cashmere Classic Lash Tray Chocolate Brown | Phami Lash',
       description: '16-row chocolate brown classic eyelash extension tray.',
     },
     createdAt: '2026-09-25T08:00:00Z',
@@ -641,7 +641,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 6,
     seoMeta: {
-      title: 'Anime Wispy Spikes & Soft Fans Lash Tray | Phamilash',
+      title: 'Anime Wispy Spikes & Soft Fans Lash Tray | Phami Lash',
       description: 'Create effortless Anime & Manga wispy lash sets with pre-mapped closed spikes and cloud fans.',
     },
     createdAt: '2026-12-01T08:00:00Z',
@@ -686,7 +686,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 7,
     seoMeta: {
-      title: 'Velvet Handmade Volume Lash Trays | Phamilash',
+      title: 'Velvet Handmade Volume Lash Trays | Phami Lash',
       description: '16-row handmade volume lash trays in 0.03mm and 0.05mm for effortless fan pinching.',
     },
     createdAt: '2026-08-12T08:00:00Z',
@@ -808,7 +808,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 9,
     seoMeta: {
-      title: 'Ellipse Flat Matte Split-Tip Lashes | Phamilash',
+      title: 'Ellipse Flat Matte Split-Tip Lashes | Phami Lash',
       description: 'Lightweight split-tip flat lashes for bold classic sets with superior retention.',
     },
     createdAt: '2026-09-04T08:00:00Z',
@@ -853,7 +853,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 10,
     seoMeta: {
-      title: 'Bloom Easy-Fanning Volume Lashes | Phamilash',
+      title: 'Bloom Easy-Fanning Volume Lashes | Phami Lash',
       description: 'Self-fanning volume eyelash extensions that bloom in 1 second with zero base separation.',
     },
     createdAt: '2026-09-22T08:00:00Z',
@@ -898,7 +898,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 16,
     seoMeta: {
-      title: 'Ultra-Fine Bottom Lash Extension Tray | Phamilash',
+      title: 'Ultra-Fine Bottom Lash Extension Tray | Phami Lash',
       description: '5mm-7mm ultra-fine bottom lash extensions in soft J, B, and C curls.',
     },
     createdAt: '2026-08-30T08:00:00Z',
@@ -971,7 +971,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 8,
     seoMeta: {
-      title: 'Pro Lash Artist Complete Studio Kit | Phamilash',
+      title: 'Pro Lash Artist Complete Studio Kit | Phami Lash',
       description: 'Save 20% on our complete professional lash extension studio kit with premade fans, classic trays, and tweezers.',
     },
     createdAt: '2026-10-25T08:00:00Z',
@@ -1049,7 +1049,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 5,
     seoMeta: {
-      title: 'Signature 90° L-Boot Fiber-Tip Volume Tweezer | Phamilash',
+      title: 'Signature 90° L-Boot Fiber-Tip Volume Tweezer | Phami Lash',
       description: 'Hand-tested diamond fiber-tip 90 degree L-boot volume lash tweezer.',
     },
     createdAt: '2026-08-05T08:00:00Z',
@@ -1102,7 +1102,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 13,
     seoMeta: {
-      title: 'Featherlight Curved Isolation Tweezer | Phamilash',
+      title: 'Featherlight Curved Isolation Tweezer | Phami Lash',
       description: 'Precision needle-fine curved isolation tweezer for clean lash separation.',
     },
     createdAt: '2026-08-18T08:00:00Z',
@@ -1157,7 +1157,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: true,
     salesRank: 15,
     seoMeta: {
-      title: 'Lint-Free Hydrogel Under-Eye Pads 50 Pairs | Phamilash',
+      title: 'Lint-Free Hydrogel Under-Eye Pads 50 Pairs | Phami Lash',
       description: 'Sensitive-skin lint-free hydrogel eye pads for eyelash extension appointments.',
     },
     createdAt: '2026-07-15T08:00:00Z',
@@ -1212,7 +1212,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 17,
     seoMeta: {
-      title: 'Cloud Foam Lash Cleanser + Brush Duo | Phamilash',
+      title: 'Cloud Foam Lash Cleanser + Brush Duo | Phami Lash',
       description: 'Oil-free pH-balanced foaming eyelash extension shampoo and brush set.',
     },
     createdAt: '2026-09-02T08:00:00Z',
@@ -1265,7 +1265,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 18,
     seoMeta: {
-      title: 'At-Home Wispy DIY Lash Cluster Kit | Phamilash',
+      title: 'At-Home Wispy DIY Lash Cluster Kit | Phami Lash',
       description: '5-minute DIY lash cluster extension kit with invisible band segments.',
     },
     createdAt: '2026-11-05T08:00:00Z',
@@ -1334,7 +1334,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 19,
     seoMeta: {
-      title: 'Keratin Lash Lift & Brow Lamination System | Phamilash',
+      title: 'Keratin Lash Lift & Brow Lamination System | Phami Lash',
       description: 'Professional 20-treatment keratin lash lift and brow lamination kit.',
     },
     createdAt: '2026-10-12T08:00:00Z',
@@ -1386,7 +1386,7 @@ export const SEED_PRODUCTS: Product[] = [
     isBestSeller: false,
     salesRank: 20,
     seoMeta: {
-      title: 'Velvet Bond Fast-Dry Lash Adhesive 5ml | Phamilash',
+      title: 'Velvet Bond Fast-Dry Lash Adhesive 5ml | Phami Lash',
       description: 'Fast-drying 0.5-1s professional eyelash extension adhesive.',
     },
     createdAt: '2026-09-28T08:00:00Z',

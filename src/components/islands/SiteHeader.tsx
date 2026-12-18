@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import * as Accordion from '@radix-ui/react-accordion';
 import {
   ChevronDown,
+  Heart,
   Menu,
   Search,
   ShoppingBag,
@@ -39,7 +40,7 @@ export default function SiteHeader({
   brand = DEFAULT_BRAND_THEME,
   shippingZones,
 }: Props) {
-  const { market, totalCartCount } = useStorefront();
+  const { market, totalCartCount, favorites } = useStorefront();
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
@@ -181,16 +182,19 @@ export default function SiteHeader({
               </button>
             </div>
 
-            {/* Center: Brand Wordmark Logo */}
+            {/* Center: Official Brand SVG Logo (Blush #E4A3B5 on Espresso #22201F) */}
             <div className="flex justify-center">
               <a
                 href="/"
-                className="group inline-flex items-center font-[var(--font-heading)] text-xl font-semibold tracking-[0.26em] text-white uppercase sm:text-2xl"
+                aria-label={`${brand.brandName} Home`}
+                className="group inline-flex items-center py-1"
               >
-                <span>{brand.brandName}</span>
-                <span className="text-[var(--color-brand-accent)] transition-transform duration-300 group-hover:scale-125">
-                  .
-                </span>
+                <img
+                  src="/brand/phami-lash-refined-blush-registered.svg"
+                  alt={brand.brandName}
+                  className="h-9 w-auto object-contain transition duration-300 group-hover:scale-[1.03] group-hover:opacity-95 sm:h-11"
+                />
+                <span className="sr-only">{brand.brandName}</span>
               </a>
             </div>
 
@@ -199,6 +203,20 @@ export default function SiteHeader({
               <div className="hidden lg:block">
                 <CurrencySwitcher placement="header" />
               </div>
+
+              <a
+                href="/account#saved"
+                aria-label="Saved Studio Trays"
+                title="Saved Studio Trays"
+                className="relative hidden rounded-full p-2 text-white/90 transition hover:bg-white/10 hover:text-white md:inline-flex"
+              >
+                <Heart className="h-[18px] w-[18px]" />
+                {favorites.length > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--color-brand-accent)] px-1 text-[9px] font-bold text-[#22201f]">
+                    {favorites.length}
+                  </span>
+                )}
+              </a>
 
               <a
                 href="/account"
@@ -302,10 +320,19 @@ export default function SiteHeader({
       <Dialog.Root open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
         <Dialog.Portal>
           <Dialog.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content className="animate-drawer-left fixed top-0 bottom-0 left-0 z-50 flex w-[88vw] max-w-sm flex-col bg-white text-[var(--color-ink)] shadow-[var(--shadow-drawer)] focus:outline-none">
-            <div className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-chrome-bg)] px-5 py-4 text-white">
-              <Dialog.Title className="text-sm font-semibold tracking-[0.18em] uppercase">
-                PHAMILASH MENU
+          <Dialog.Content
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            className="animate-drawer-left fixed top-0 bottom-0 left-0 z-50 flex w-[88vw] max-w-sm flex-col bg-white text-[var(--color-ink)] shadow-[var(--shadow-drawer)] focus:outline-none"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-chrome-bg)] px-5 py-3.5 text-white">
+              <Dialog.Title className="flex items-center gap-2">
+                <img
+                  src="/brand/phami-lash-refined-blush-registered.svg"
+                  alt="Phami Lash"
+                  className="h-7 w-auto object-contain"
+                />
+                <span className="sr-only">PHAMI LASH MENU</span>
               </Dialog.Title>
               <Dialog.Close
                 aria-label="Close mobile menu"

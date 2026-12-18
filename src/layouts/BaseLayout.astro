@@ -17,7 +17,7 @@ interface Props {
 }
 
 const {
-  title = 'Phamilash | Professional Eyelash Extension Supplies',
+  title = 'Phami Lash | Professional Eyelash Extension Supplies',
   description = 'Global professional eyelash extension supplies: heat-bonded premade volume fans, cashmere classic trays, precision tweezers, and studio essentials.',
 } = Astro.props;
 
@@ -52,8 +52,39 @@ const dynamicBrandVars = `:root {
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content={description} />
+    <script is:inline>
+      (function () {
+        try {
+          if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+          if (!window.location.hash) {
+            window.scrollTo(0, 0);
+            document.addEventListener(
+              'DOMContentLoaded',
+              function () {
+                if (!window.location.hash) window.scrollTo(0, 0);
+              },
+              { once: true },
+            );
+            window.addEventListener(
+              'load',
+              function () {
+                if (!window.location.hash && window.scrollY > 0 && performance.now() < 4000) {
+                  window.scrollTo(0, 0);
+                }
+              },
+              { once: true },
+            );
+          }
+          window.addEventListener('pageshow', function (e) {
+            if (!e.persisted && !window.location.hash) window.scrollTo(0, 0);
+          });
+        } catch (err) {}
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/brand/phami-lash-refined-burgundy.svg" />
+    <link rel="apple-touch-icon" href="/brand/phami-lash-refined-burgundy.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -149,7 +180,7 @@ const dynamicBrandVars = `:root {
     </script>
     <slot name="head" />
   </head>
-  <body class="flex min-h-screen flex-col bg-[var(--color-bg)] font-light text-[var(--text-base-size)] text-[var(--color-ink)]">
+  <body class="flex min-h-[100dvh] flex-col bg-[var(--color-bg)] font-light text-[var(--text-base-size)] text-[var(--color-ink)]">
     <SiteHeader
       client:load
       flags={flags}
@@ -192,6 +223,75 @@ const dynamicBrandVars = `:root {
             el.classList.add('is-pending');
             observer.observe(el);
           }
+        });
+      })();
+
+      // Sync pill-dot indicators (▬ • • •) for mobile horizontal snap carousels
+      (() => {
+        document.querySelectorAll('[data-snap-slider]').forEach((track) => {
+          const name = track.getAttribute('data-snap-slider');
+          const dotsWrap = document.querySelector(`[data-snap-dots="${name}"]`);
+          if (!dotsWrap) return;
+          const dots = Array.from(dotsWrap.querySelectorAll('[data-dot-idx]'));
+          const items = Array.from(track.children);
+          if (dots.length === 0 || items.length === 0) return;
+
+          let currentIdx = 0;
+          const updateDots = (activeIdx) => {
+            currentIdx = activeIdx;
+            dots.forEach((dot, i) => {
+              const on = i === activeIdx;
+              dot.classList.toggle('w-6', on);
+              dot.classList.toggle('bg-[var(--color-ink)]', on);
+              dot.classList.toggle('w-1.5', !on);
+              dot.classList.toggle('bg-[var(--color-border-strong)]', !on);
+            });
+          };
+
+          const scrollToItem = (idx) => {
+            const safeIdx = ((idx % items.length) + items.length) % items.length;
+            const target = items[safeIdx];
+            if (target) {
+              updateDots(safeIdx);
+              track.scrollTo({
+                left: Math.max(0, target.offsetLeft - (track.clientWidth - target.offsetWidth) / 2),
+                behavior: 'smooth',
+              });
+            }
+          };
+
+          let raf = 0;
+          track.addEventListener(
+            'scroll',
+            () => {
+              if (raf) return;
+              raf = requestAnimationFrame(() => {
+                raf = 0;
+                const center = track.scrollLeft + track.clientWidth / 2;
+                let best = 0;
+                let bestDist = Infinity;
+                items.forEach((item, idx) => {
+                  const itemCenter = item.offsetLeft + item.offsetWidth / 2;
+                  const d = Math.abs(itemCenter - center);
+                  if (d < bestDist) {
+                    bestDist = d;
+                    best = idx;
+                  }
+                });
+                updateDots(best);
+              });
+            },
+            { passive: true },
+          );
+
+          dots.forEach((dot, idx) => {
+            dot.addEventListener('click', () => scrollToItem(idx));
+          });
+
+          const prevBtn = dotsWrap.querySelector('[data-snap-prev]');
+          const nextBtn = dotsWrap.querySelector('[data-snap-next]');
+          if (prevBtn) prevBtn.addEventListener('click', () => scrollToItem(currentIdx - 1));
+          if (nextBtn) nextBtn.addEventListener('click', () => scrollToItem(currentIdx + 1));
         });
       })();
     </script>

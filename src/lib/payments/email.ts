@@ -25,7 +25,7 @@ export function buildOrderConfirmationEmailHtml(
   siteOrigin: string,
 ): { subject: string; html: string; text: string } {
   const trackUrl = `${siteOrigin}/pages/track-order?order=${encodeURIComponent(order.orderNumber)}&email=${encodeURIComponent(order.customerEmail)}`;
-  const subject = `Order Confirmed: ${order.orderNumber} — Phamilash`;
+  const subject = `Order Confirmed: ${order.orderNumber} — Phami Lash`;
 
   const rowsHtml = order.items
     .map(
@@ -46,7 +46,7 @@ export function buildOrderConfirmationEmailHtml(
 <body style="margin:0;padding:24px;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#282828;">
   <div style="max-width:580px;margin:0 auto;background:#ffffff;border:1px solid #dfdfdf;">
     <div style="background:#282828;color:#ffffff;padding:24px;text-align:center;letter-spacing:4px;font-size:18px;font-weight:600;">
-      PHAMILASH
+      PHAMI LASH
     </div>
     <div style="padding:28px;">
       <p style="margin:0;font-size:11px;letter-spacing:2px;color:#666666;text-transform:uppercase;">Order Confirmed</p>
@@ -81,7 +81,7 @@ export function buildOrderConfirmationEmailHtml(
 </html>`;
 
   const text = [
-    `PHAMILASH — ORDER CONFIRMED (${order.orderNumber})`,
+    `PHAMI LASH — ORDER CONFIRMED (${order.orderNumber})`,
     `Hello ${order.customerName},`,
     `Total Paid: ${formatUsd(order.totalCents)}`,
     `Track your order: ${trackUrl}`,
@@ -120,7 +120,7 @@ export async function sendOrderConfirmationEmail(
       body: JSON.stringify({
         from:
           env.RESEND_FROM_EMAIL?.trim() ||
-          'Phamilash Orders <onboarding@resend.dev>',
+          'Phami Lash Orders <onboarding@resend.dev>',
         to: [order.customerEmail],
         subject,
         html,
