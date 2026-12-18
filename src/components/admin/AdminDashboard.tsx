@@ -43,6 +43,7 @@ import AdminBlogManager from './AdminBlogManager';
 import AdminCategoryManager from './AdminCategoryManager';
 import AdminMediaLibraryTab from './AdminMediaLibraryTab';
 import AdminOrderManager from './AdminOrderManager';
+import AdminOverviewAnalytics from './AdminOverviewAnalytics';
 import AdminProductMediaManager from './AdminProductMediaManager';
 import AdminSystemTab from './AdminSystemTab';
 import AdminVariantMatrixManager from './AdminVariantMatrixManager';
@@ -1347,7 +1348,7 @@ export default function AdminDashboard() {
       <div className="flex w-full flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-5 sm:py-5 lg:flex-row lg:items-start lg:px-6 xl:px-8">
         {/* Menu bên trái (Mobile quick-scroll strip + Desktop collapsible icon rail) */}
         <aside
-          className={`min-w-0 lg:sticky lg:top-[72px] lg:shrink-0 lg:transition-[width] lg:duration-200 ${
+          className={`relative z-30 min-w-0 lg:sticky lg:top-[72px] lg:shrink-0 lg:transition-[width] lg:duration-200 ${
             navCollapsed ? 'lg:w-[68px]' : 'lg:w-[228px]'
           }`}
         >
@@ -1392,7 +1393,6 @@ export default function AdminDashboard() {
                   key={id}
                   type="button"
                   data-testid={`admin-tab-${id}`}
-                  title={navCollapsed ? `${label}${badge !== null ? ` (${badge})` : ''}` : undefined}
                   aria-label={label}
                   onClick={() => setTab(id)}
                   className={`group relative flex items-center rounded-xl text-left text-xs font-semibold transition ${
@@ -1420,13 +1420,14 @@ export default function AdminDashboard() {
                   )}
                   {navCollapsed && badge !== null && (
                     <span
-                      className={`pointer-events-none absolute top-1 right-1 h-2 w-2 rounded-full ${
+                      className={`pointer-events-none absolute top-1.5 right-1.5 h-2 w-2 rounded-full ${
                         active ? 'bg-white' : 'bg-[var(--color-brand-rose)]'
                       }`}
                     />
                   )}
                   {navCollapsed && (
-                    <span className="pointer-events-none absolute left-full z-40 ml-2.5 hidden rounded-lg bg-[#1c1c1c] px-2.5 py-1.5 text-[11px] font-medium text-white shadow-lg whitespace-nowrap group-hover:block">
+                    <span className="pointer-events-none invisible absolute left-full z-50 ml-3 flex items-center rounded-lg bg-[#1e1c1b] px-2.5 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-xl ring-1 ring-white/10 whitespace-nowrap transition-opacity duration-150 group-hover:visible group-hover:opacity-100">
+                      <span className="absolute -left-1 h-2 w-2 rotate-45 bg-[#1e1c1b]" />
                       {label}
                       {badge !== null ? ` (${badge})` : ''}
                     </span>
@@ -1466,249 +1467,41 @@ export default function AdminDashboard() {
 
         {/* Nội dung chính */}
         <main className="min-w-0 flex-1">
-          {/* TAB 1: TỔNG QUAN */}
+          {/* TAB 1: TỔNG QUAN (EXECUTIVE ANALYTICS DASHBOARD) */}
           {tab === 'overview' && (
-            <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="border border-[var(--color-border)] rounded-xl bg-white p-5">
-                  <div className="text-[11px] font-semibold tracking-[0.08em] text-[#666] uppercase">
-                    Sản phẩm đang bán / Nháp
-                  </div>
-                  <div className="mt-2 text-3xl font-semibold">
-                    {data.stats.activeProducts}{' '}
-                    <span className="text-sm font-light text-[#666]">
-                      / {data.stats.draftProducts} nháp
-                    </span>
-                  </div>
-                </div>
-                <div className="border border-[var(--color-border)] rounded-xl bg-white p-5">
-                  <div className="text-[11px] font-semibold tracking-[0.08em] text-[#666] uppercase">
-                    Tổng biến thể (SKU) / Hết hàng
-                  </div>
-                  <div className="mt-2 text-3xl font-semibold">
-                    {data.stats.totalVariants}{' '}
-                    <span className="text-sm font-semibold text-[#de2a2a]">
-                      ({data.stats.outOfStockVariants} hết hàng)
-                    </span>
-                  </div>
-                </div>
-                <div className="border border-[var(--color-border)] rounded-xl bg-white p-5">
-                  <div className="text-[11px] font-semibold tracking-[0.08em] text-[#666] uppercase">
-                    Đơn hàng / Doanh thu USD
-                  </div>
-                  <div className="mt-2 text-3xl font-semibold">
-                    {data.stats.totalOrders}{' '}
-                    <span className="text-sm font-semibold text-[#2e9e7b]">
-                      ${(data.stats.revenueUsdCents / 100).toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-                <div className="border border-[var(--color-border)] rounded-xl bg-white p-5">
-                  <div className="text-[11px] font-semibold tracking-[0.08em] text-[#666] uppercase">
-                    Đánh giá chờ duyệt / Đăng ký email
-                  </div>
-                  <div className="mt-2 text-3xl font-semibold">
-                    {data.stats.pendingReviews}{' '}
-                    <span className="text-sm font-light text-[#666]">
-                      / {data.stats.newsletterSubscribers + data.stats.backInStockSubscribers} email
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:gap-6 xl:grid-cols-12">
-                {/* Biểu đồ phân bổ trạng thái đơn hàng & cổng thanh toán (Medusa-style Pro Analytics) */}
-                <div className="min-w-0 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:p-6 xl:col-span-7">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
-                    <div>
-                      <h2 className="text-sm font-semibold tracking-[0.06em] uppercase">
-                        Phân tích đơn hàng &amp; Doanh thu USD
-                      </h2>
-                      <p className="mt-0.5 text-[11px] text-[#666]">
-                        Thống kê trực tiếp từ cơ sở dữ liệu Cloudflare D1
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-[var(--color-canvas-blush)] px-3 py-1 text-[10px] font-semibold text-[var(--color-brand-rose)] uppercase">
-                      AOV: $
-                      {data.orders.length > 0
-                        ? (data.stats.revenueUsdCents / 100 / Math.max(1, data.orders.filter((o) => o.paymentStatus === 'paid').length)).toFixed(2)
-                        : '0.00'}{' '}
-                      USD
-                    </span>
-                  </div>
-
-                  {/* Thanh tỷ lệ trạng thái xử lý đơn */}
-                  <div className="mt-5 space-y-3">
-                    {(
-                      [
-                        ['unfulfilled', 'Chờ xử lý', 'bg-amber-500'],
-                        ['processing', 'Đang đóng gói', 'bg-sky-500'],
-                        ['shipped', 'Đã gửi hàng (DHL/FedEx)', 'bg-indigo-500'],
-                        ['delivered', 'Giao thành công', 'bg-emerald-500'],
-                      ] as const
-                    ).map(([statusKey, label, barColor]) => {
-                      const count = data.orders.filter(
-                        (o) => o.fulfillmentStatus === statusKey,
-                      ).length;
-                      const pct =
-                        data.orders.length > 0
-                          ? Math.round((count / data.orders.length) * 100)
-                          : 0;
-                      return (
-                        <div key={statusKey} className="text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="font-medium text-[#222]">{label}</span>
-                            <span className="font-mono text-[11px] text-[#666]">
-                              {count} đơn ({pct}%)
-                            </span>
-                          </div>
-                          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#f1e9ec]">
-                            <div
-                              className={`h-full rounded-full ${barColor} transition-all duration-500`}
-                              style={{ width: `${Math.max(pct, count > 0 ? 6 : 0)}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Tóm tắt kênh thanh toán */}
-                  <div className="mt-6 grid grid-cols-1 gap-2.5 border-t border-[var(--color-border)] pt-4 text-center text-xs sm:grid-cols-3 sm:gap-3">
-                    {(['paypal', 'stripe', 'mock'] as const).map((prov) => {
-                      const provOrders = data.orders.filter((o) => o.paymentProvider === prov);
-                      const provRev = provOrders
-                        .filter((o) => o.paymentStatus === 'paid')
-                        .reduce((s, o) => s + o.totalCents, 0);
-                      return (
-                        <div
-                          key={prov}
-                          className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3"
-                        >
-                          <div className="text-[10px] font-semibold text-[#666] uppercase">
-                            {prov === 'mock' ? 'Sandbox Test' : prov}
-                          </div>
-                          <div className="mt-1 text-sm font-semibold text-[#222]">
-                            ${(provRev / 100).toFixed(2)}
-                          </div>
-                          <div className="text-[10px] text-[#666]">{provOrders.length} đơn</div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Cảnh báo tồn kho sắp hết / hết hàng */}
-                <div className="min-w-0 rounded-xl border border-[var(--color-border)] bg-white p-4 sm:p-6 xl:col-span-5">
-                  <div className="flex items-center justify-between border-b border-[var(--color-border)] pb-3">
-                    <h2 className="text-sm font-semibold tracking-[0.06em] uppercase">
-                      Cảnh báo tồn kho (OOS / Sắp hết)
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setTab('products')}
-                      className="text-xs font-semibold text-[var(--color-brand-rose)] underline"
-                    >
-                      Nhập kho →
-                    </button>
-                  </div>
-                  <div className="mt-3 max-h-64 divide-y divide-[var(--color-border)]/70 overflow-y-auto text-xs thin-scrollbar">
-                    {(data.lowStockAlerts ?? []).slice(0, 15).map((alert) => (
-                      <button
-                        key={alert.variantId}
-                        type="button"
-                        onClick={() => {
-                          setTab('products');
-                          void fetchProductDetail(alert.productId);
-                        }}
-                        className="flex w-full items-center justify-between gap-2 py-2.5 text-left transition hover:bg-[var(--color-surface-alt)]"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-[#222]">
-                            {alert.productTitle}
-                          </div>
-                          <div className="font-mono text-[10px] text-[#666]">
-                            {alert.sku} · {alert.optionLabel}
-                          </div>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                            alert.stockQuantity <= 0
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {alert.stockQuantity <= 0
-                            ? 'Hết hàng'
-                            : `Còn ${alert.stockQuantity}`}
-                        </span>
-                      </button>
-                    ))}
-                    {(data.lowStockAlerts ?? []).length === 0 && (
-                      <p className="py-6 text-center text-[#666]">
-                        Tất cả biến thể đều còn đủ tồn kho.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-[var(--color-border)] bg-white p-4 sm:p-6">
-                <h2 className="text-sm font-semibold tracking-[0.08em] uppercase">
-                  Thao tác nhanh (Không cần đụng code)
-                </h2>
-                <p className="mt-1 text-xs text-[#666]">
-                  Mọi thay đổi được lưu thẳng vào Cloudflare D1 &amp; kho ảnh R2 và hiển thị ngay trên trang bán hàng tiếng Anh.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTab('products');
-                      openCreateProduct();
-                    }}
-                    className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[var(--color-btn-primary-bg)] px-5 text-xs font-semibold tracking-[0.08em] text-white uppercase whitespace-nowrap"
-                  >
-                    <Plus className="h-4 w-4" /> Thêm sản phẩm mới
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab('settings')}
-                    className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-[#282828] px-5 text-xs font-semibold tracking-[0.08em] uppercase whitespace-nowrap hover:bg-[#282828] hover:text-white"
-                  >
-                    <Settings className="h-4 w-4" /> Đổi màu Brand, Cờ tính năng &amp; Phí ship
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab('orders')}
-                    className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--color-border-strong)] px-5 text-xs font-semibold tracking-[0.06em] uppercase whitespace-nowrap hover:border-[#282828]"
-                  >
-                    Quản lý đơn hàng &amp; Mã vận đơn
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportCsv('phamilash-orders.csv', [
-                        ['Ma don', 'Khach hang', 'Email', 'Trang thai TT', 'Trang thai giao', 'Tong USD', 'Ma van don', 'Ngay tao'],
-                        ...data.orders.map((o) => [
-                          o.orderNumber,
-                          o.customerName,
-                          o.customerEmail,
-                          o.paymentStatus,
-                          o.fulfillmentStatus,
-                          (o.totalCents / 100).toFixed(2),
-                          o.trackingNumber ?? '',
-                          o.createdAt,
-                        ]),
-                      ])
-                    }
-                    className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--color-brand-rose)] bg-[var(--color-canvas-blush)] px-5 text-xs font-semibold tracking-[0.06em] text-[var(--color-brand-rose)] uppercase whitespace-nowrap hover:bg-[var(--color-brand-rose)] hover:text-white"
-                  >
-                    <Download className="h-3.5 w-3.5" /> Xuất Excel/CSV Đơn hàng
-                  </button>
-                </div>
-              </div>
-            </div>
+            <AdminOverviewAnalytics
+              stats={data.stats}
+              orders={data.orders}
+              categories={data.categories}
+              lowStockAlerts={data.lowStockAlerts ?? []}
+              totalProducts={data.products.length}
+              couponsCount={crm?.coupons.length ?? 0}
+              onNavigateTab={(nextTab) => setTab(nextTab)}
+              onOpenProduct={(productId) => {
+                setTab('products');
+                void fetchProductDetail(productId);
+              }}
+              onCreateProduct={() => {
+                setTab('products');
+                openCreateProduct();
+              }}
+              onExportOrdersCsv={() =>
+                exportCsv('phamilash-orders.csv', [
+                  ['Ma don', 'Khach hang', 'Email', 'Trang thai TT', 'Trang thai giao', 'Tong USD', 'Ma van don', 'Ngay tao'],
+                  ...data.orders.map((o) => [
+                    o.orderNumber,
+                    o.customerName,
+                    o.customerEmail,
+                    o.paymentStatus,
+                    o.fulfillmentStatus,
+                    (o.totalCents / 100).toFixed(2),
+                    o.trackingNumber ?? '',
+                    o.createdAt,
+                  ]),
+                ])
+              }
+              onRefresh={() => void loadOverview()}
+            />
           )}
 
           {/* TAB 2: SẢN PHẨM & BIẾN THỂ (CHUẨN SHOPEE / TIKTOK SELLER CENTER) */}
