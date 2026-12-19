@@ -4,8 +4,8 @@ import type { AdminOrder } from '../../lib/repositories/types';
 import { storefrontStore } from '../../lib/store/storefront-store';
 
 export default function TrackOrderClient() {
-  const [orderNumber, setOrderNumber] = useState('PHM-2026-8842');
-  const [email, setEmail] = useState('artist@demo.com');
+  const [orderNumber, setOrderNumber] = useState('');
+  const [email, setEmail] = useState('');
   const [order, setOrder] = useState<AdminOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -72,9 +72,8 @@ export default function TrackOrderClient() {
           TRACK YOUR ORDER
         </h1>
         <p className="mt-2 text-sm font-light text-[var(--color-muted)]">
-          No account password required. Enter your order number and checkout email (demo:{' '}
-          <strong className="font-mono text-[var(--color-ink)]">PHM-2026-8842</strong> /{' '}
-          <span className="font-mono">artist@demo.com</span>).
+          No account password required. Enter your order number and the email address used at checkout
+          to view live fulfillment and carrier tracking updates.
         </p>
       </div>
 

@@ -222,8 +222,7 @@ export default function GlobalModals({ flags }: Props) {
               <div className="flex items-start justify-between">
                 <Dialog.Title className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-[0.16em] uppercase">
                   <OfficialPaymentIcon id="paypal" className="h-5 w-8" />
-                  <OfficialPaymentIcon id="sezzle" className="h-5 w-8" />
-                  <span>Buy Now, Pay Later (0% APR)</span>
+                  <span>Pay in 4 with PayPal (0% APR)</span>
                 </Dialog.Title>
                 <Dialog.Close aria-label="Close BNPL info" className="p-1 hover:opacity-70">
                   <X className="h-4 w-4" />
@@ -235,7 +234,7 @@ export default function GlobalModals({ flags }: Props) {
                   <strong className="text-[var(--color-ink)]">
                     4 interest-free bi-weekly payments
                   </strong>{' '}
-                  via PayPal Pay in 4 or Sezzle at checkout.
+                  via PayPal Pay in 4 (where eligible) at checkout.
                 </p>
                 <div className="grid grid-cols-4 gap-2 pt-2 text-center">
                   {['Today\n25%', 'Week 2\n25%', 'Week 4\n25%', 'Week 6\n25%'].map(

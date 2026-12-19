@@ -350,7 +350,7 @@ export default function FeaturedProductInline({
                         market.currencyCode,
                       )}
                     </strong>{' '}
-                    with PayPal / Sezzle
+                    with PayPal Pay in 4
                   </span>
                   <button
                     type="button"

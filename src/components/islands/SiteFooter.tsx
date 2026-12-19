@@ -146,15 +146,18 @@ export default function SiteFooter() {
             </ul>
           </div>
 
-          {/* Column 3: LEGAL ENTITY & CONTACT (Soft Frosted Card) */}
-          <div className="hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 xl:block">
+          {/* Column 3: LEGAL ENTITY & CONTACT (Mandatory MOIT & Underwriting Disclosure on ALL viewports) */}
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
             <h3 className="text-xs font-semibold tracking-[0.16em] text-[var(--color-brand-pastel)] uppercase">
               COMPANY INFORMATION
             </h3>
             <div className="mt-4 space-y-2 text-xs font-light leading-relaxed text-white/75">
               <p className="font-medium text-white">{LEGAL_ENTITY.legalNameEn}</p>
               <p>
-                Tax ID: {LEGAL_ENTITY.taxId} · Reg. No.: {LEGAL_ENTITY.registrationNumber}
+                Tax ID: {LEGAL_ENTITY.taxId} · Business Reg. No.: {LEGAL_ENTITY.registrationNumber}
+              </p>
+              <p>
+                Issued {LEGAL_ENTITY.issueDate} by {LEGAL_ENTITY.issuingAuthority}
               </p>
               <p>{LEGAL_ENTITY.addressEn}</p>
               <p>

@@ -237,15 +237,10 @@ export function SocialShareBar({
 }
 
 const OFFICIAL_PAYMENT_BADGES = [
+  { id: 'paypal', label: 'PayPal', src: '/icons/payments/paypal.svg' },
   { id: 'visa', label: 'Visa', src: '/icons/payments/visa.svg' },
   { id: 'master', label: 'Mastercard', src: '/icons/payments/master.svg' },
   { id: 'american_express', label: 'American Express', src: '/icons/payments/american_express.svg' },
-  { id: 'discover', label: 'Discover', src: '/icons/payments/discover.svg' },
-  { id: 'paypal', label: 'PayPal', src: '/icons/payments/paypal.svg' },
-  { id: 'apple_pay', label: 'Apple Pay', src: '/icons/payments/apple_pay.svg' },
-  { id: 'google_pay', label: 'Google Pay', src: '/icons/payments/google_pay.svg' },
-  { id: 'shopify_pay', label: 'Shop Pay', src: '/icons/payments/shopify_pay.svg' },
-  { id: 'sezzle', label: 'Sezzle', src: '/icons/payments/sezzle.svg' },
 ] as const;
 
 export function PaymentBadgesStrip() {

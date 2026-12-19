@@ -16,8 +16,8 @@ const orderNumber = Astro.url.searchParams.get('order');
     </h1>
     <p class="mt-3 text-sm font-light leading-relaxed text-[var(--color-muted)]">
       {orderNumber ? `Pending order ${orderNumber} was cancelled. ` : ''}
-      Your cart items are still saved—you can return to checkout anytime to retry with PayPal or
-      Stripe (USD).
+      Your cart items are still saved—you can return to checkout anytime to complete your order
+      securely in USD.
     </p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
       <a

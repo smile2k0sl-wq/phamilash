@@ -18,7 +18,7 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   enableWelcomePopup: true,
   enableLoyaltyWidget: true,
   enableChatWidget: true,
-  enableBnplBadge: true,
+  enableBnplBadge: false,
   enableLocalPickup: true,
   enableTrainingMenu: true,
   enableDigitalTryOn: false,
