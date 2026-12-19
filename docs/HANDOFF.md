@@ -112,16 +112,5 @@
     3. Ad-param Edge Cache normalization (`buildNormalizedHtmlCacheUrl` in `src/lib/cache/edge-headers.ts` + `src/middleware.ts`): strips `utm_*`, `fbclid`, `gclid`, `ttclid`, etc. so paid ads traffic hits Edge Cache (~100% HIT).
     4. Public API rate limiting & payload/ID caps across `/api/orders/lookup`, `/api/inventory` (max 100 IDs), `/api/cart` (max 100 lines / 64KB), `/api/newsletter`, `/api/notify`, `/api/reviews` + upgraded `D1Repository.searchStorefront` & `getBlogArticles` to search all 40 live D1 blog articles.
     5. Automatic Pro-Forma Invoice inquiry confirmation emails via Resend (`sendOrderInquiryEmail` in `src/lib/payments/email.ts` → customer + BCC `orders@phamilash.com`) on `/api/checkout` Flow A (`pending_inquiry`).
-- **Next-Sprint Growth Roadmap (Post-Quota-Reset & Post-MOIT-Approval, 100% Cloudflare Free Compatible):**
-  - **Phase 1 (Immediate — High ROI, 0 cost):**
-    1. **PWA (`manifest.json` + lightweight Service Worker):** Installable home-screen icon + full-screen app feel for repeat lash artists (cache static assets only, never hijack `/cart`, `/checkout`, `/mi-tam`).
-    2. **Bulk Matrix Order Mobile UX Upgrade:** Enhance existing `MatrixBulkOrder.tsx` with sticky length column + smooth horizontal swipe + quick-fill presets on 375–430px mobile.
-    3. **1-Click Reorder Polish:** Already exists on `/account` & `/pages/track-order` — enhance with live out-of-stock diff toast (auto-skip OOS SKUs and notify customer).
-  - **Phase 2 (Retention & B2B Sales Acceleration — High ROI, 0 cost):**
-    4. **Saved Lash Templates (Custom Named Presets):** Upgrade existing Saved Trays to named multi-SKU studio sets (e.g. "Wispy Set Restock", "Classic 0.15 Kit") with 1-click Add All to Cart.
-    5. **Shareable Cart Link (`?cart=SKU:QTY,...`):** 1-click "Copy Quote / Cart Link" in Cart & `/mi-tam` so sales staff can send pre-filled wholesale carts via WhatsApp/Instagram/Zalo.
-    6. **Web Push Notifications (OneSignal Free):** Defer until site has active traffic & opt-in consent integration.
-  - **Phase 3 (Wholesale Scale & Post-Gateway-Live):**
-    7. **CSV / Excel Bulk Order Upload:** Client-side CSV/XLSX parser (`SKU, Qty`) on `/pages/wholesale` → validates via `/api/inventory` → 1-click add to cart.
-    8. **Auto-Restock Subscription (30/45-day recurring):** Defer strictly until PayPal / Stripe live merchant accounts are approved & active.
+- **Next-Sprint Growth Roadmap (Master Roadmap):** Toàn bộ lộ trình đầy đủ (UI mobile/đa màn hình, Hệ thống Email & Template Luxury, Go-Live BCT/PayPal/OnePAY/Ads, 8 tính năng tăng trưởng PWA / Bulk Matrix / 1-Click Reorder / Saved Templates / Shareable Cart / Web Push / CSV Bulk Upload / Subscription, và tự động hóa Telegram-Zalo / Abandoned Cart / AI Alt-SEO / Cron) được lưu tập trung duy nhất tại **[docs/ROADMAP-VI.md](file:///d:/phamilash/docs/ROADMAP-VI.md)** để không bị sót tính năng nào.
 - **Live Production Custom Domain (Verified HTTPS + HTTP/3 + Edge Cache HIT):** `https://phamilash.com` with automatic `HTTP 301` canonical redirect from `https://www.phamilash.com/` → `https://phamilash.com/`, live `https://phamilash.com/sitemap.xml` (incl. 40 SEO/GEO blog posts) & `https://phamilash.com/feed.xml`, Zero Trust Access + passcode gate on `https://phamilash.com/mi-tam`, and `HTTP 404`/WAF block on `/admin`. Provisioned via Wrangler `custom_domain = true` (`PUBLIC_SITE_URL = "https://phamilash.com"`, `astro.config.mjs` `site = "https://phamilash.com"`).
