@@ -51,9 +51,40 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
   5. Cài app **Gmail** trên điện thoại chị gái và đăng nhập tài khoản Gmail shop này: chị nhận và trả lời khách **100% hiển thị đuôi `@phamilash.com`**, không bao giờ lộ `@gmail.com`, không cần sửa DNS/MX, 0đ trọn đời.
   6. Dán sẵn chữ ký HTML & 6 mẫu trả lời nhanh từ `docs/GMAIL-SIGNATURE-AND-TEMPLATES.html`.
 
-### A3. Hoàn thiện Giao diện Mobile & Đa Màn Hình (Storefront + Admin)
-- [ ] Nhận danh sách gom lỗi giao diện mobile (375–430px), tablet (768–1024px) và desktop rộng (1440px–2560px) từ chủ shop và xử lý trọn gói 1 lượt.
-- [ ] QA lại toàn bộ trang chủ, bộ sưu tập, chi tiết sản phẩm, giỏ hàng, checkout, blog và `/mi-tam` trên đa màn hình.
+### A3. Hoàn thiện Giao diện Mobile & Đa Màn Hình — 12 Hạng Mục Chủ Shop Đã Gom (Chi tiết kèm Nguyên nhân gốc)
+
+> **Lưu ý kiểm tra đa màn hình:** Chủ shop không có nhiều thiết bị test nên bắt buộc QA tự động (Playwright + kiểm tra layout) đủ 4 mốc: **Mobile 375–390px, Mobile lớn 430px, Tablet 768–1024px, Desktop 1440–1920px**.
+
+1. **🔴 [NGHIÊM TRỌNG] Lỗi màn trắng / trình duyệt hỏi tải file `.txt`/`.html` khi bấm vào trang hoặc lọc `/collections/` (Ảnh 5):**
+   - *Nguyên nhân gốc:* `src/pages/collections/[slug].astro` đang truyền toàn bộ 250 sản phẩm × 3.215 biến thể kèm full `description`, `specs`, `seoMeta`, toàn bộ ảnh vào `<CollectionBrowser client:load allProducts={products} />` làm HTML của `/collections/all` phình to nhiều MB → vượt giới hạn CPU/stream Cloudflare Workers Free → cắt luồng giữa chừng gây trắng trang hoặc bật hộp thoại tải file!
+   - *Cách xử lý:* Lược sạch `description`, `specs`, `seoMeta` và ảnh thừa (giữ đủ `variants` nhẹ cho Quick View + bộ lọc), bổ sung phân trang / "Load more" mượt (VD 24 sp/lượt) trên `CollectionBrowser.tsx`, và đảm bảo `Content-Type: text/html; charset=utf-8` chuẩn mọi nhánh trong `middleware.ts`.
+2. **🔴 Lỗi chọn biến thể `LENGTH` bị gạch ngang (hết hàng) nhưng vẫn hiện `IN STOCK` & thêm giỏ/checkout được (Ảnh 1):**
+   - *Nguyên nhân:* Một số sản phẩm (như *Chestnut Brown Lash Extension Tray*) có biến thể thực tế lưu `length = null` trong khi biến thể khác có `"Mixed Lengths"`, làm nút `Mixed Lengths` hiện gạch ngang mờ dù biến thể đang chọn vẫn còn hàng (`stock > 0`).
+   - *Cách xử lý:* Trong `ProductDetailClient.tsx` & `QuickViewModal.tsx`, ẩn nhóm chọn thuộc tính nếu biến thể hiện tại không dùng thuộc tính đó hoặc chỉ có 1 giá trị không khả dụng; đồng thời khóa chặt cả nút `Add to Cart` / `Quick Add` / Checkout nếu biến thể thực sự `stock <= 0` hoặc chưa khớp biến thể hợp lệ.
+3. **🟠 Bộ lọc `AVAILABILITY` chọn `In stock` hoặc `Out of stock` không hiện chấm tròn đã chọn (Ảnh 2–3):**
+   - *Cách xử lý:* Kiểm tra và đồng bộ lại state & giá trị radio (`'all' | 'in-stock' | 'out-of-stock'`) trong `CollectionBrowser.tsx` để dấu chấm đen (active radio) luôn hiển thị đúng tùy chọn đang chọn trên cả Desktop sidebar và Mobile filter drawer.
+4. **🟠 Ẩn nhóm chọn `DIMENSION` / `CURL` thừa khi sản phẩm chỉ có 1 giá trị cố định (Ảnh 4):**
+   - *Cách xử lý:* Với các sản phẩm mi fan cố định (VD chỉ có 1 `4D` hoặc 1 `C Curl`), ẩn hàng nút chọn thừa (không bắt khách nhìn/bấm 1 nút duy nhất không đổi được) trong `ProductDetailClient.tsx` & `QuickViewModal.tsx`, chỉ giữ các thuộc tính có `>= 2` lựa chọn (như `LENGTH 8mm–16mm`).
+5. **🟠 Bổ sung `Saved Studio Trays` (Yêu thích) vào Nav Menu Mobile (`SiteHeader.tsx`):**
+   - Thêm lối tắt `Saved Studio Trays` kèm số lượng badge ngay trong menu ngăn kéo mobile (đồng bộ với icon trái tim trên desktop).
+6. **🟠 Thu gọn Tag giảm giá (`SAVE XX%`) trên Mobile cho cân đối thẻ sản phẩm (`SmartProductCard.tsx`, `QuickViewModal.tsx`, `FeaturedProductCarousel.tsx`):**
+   - Giảm padding & cỡ chữ badge giảm giá ở `<sm` (`px-2 py-0.5 text-[10px]`) để không che mất ảnh sản phẩm ở lưới 2 cột mobile.
+7. **🟠 Sửa lỗi tràn lề phải trên Mobile ở Blog, Shipping Policy và rà soát toàn site (Ảnh 6):**
+   - *Nguyên nhân:* Ảnh/bảng/khối `KEY TAKEAWAYS` hoặc container không có `min-w-0 max-w-full overflow-x-clip` khiến lề phải bị cắt sát mép trên iPhone 390px.
+   - *Cách xử lý:* Rà soát toàn bộ `blogs/news/[slug].astro`, `pages/[slug].astro`, `pages/*.astro`, `index.astro`, đảm bảo mọi container, ảnh, bảng (`overflow-x-auto`) và chữ dài (`break-words`) đều chuẩn padding `px-4 sm:px-6 lg:px-10 xl:px-12` trên mobile.
+   - *⚠️ Lưu ý BCT:* Riêng `shipping-policy` & `Contact Us`, **chỉ sửa CSS bố cục/bo góc, tuyệt đối không đổi 1 chữ nội dung pháp lý** (xác nhận với chủ shop trước khi sửa nếu muốn giữ đóng băng 100%).
+8. **🟠 Thêm nút `View All Guides` / `Xem tất cả` ở khối Blog trên Trang chủ (`src/pages/index.astro`):**
+   - Gắn nút dẫn thẳng tới `/blogs/news` ngay tiêu đề/cuối section Blog ở Trang chủ.
+9. **🟠 Cơ chế Cuộn Trang thông minh (Mở trang mới → lên đầu trang; Bấm Back → giữ đúng vị trí cũ):**
+   - *Nguyên nhân:* Đoạn script trong `BaseLayout.astro` hiện ép `history.scrollRestoration = 'manual'` + `window.scrollTo(0, 0)` ở mọi lần tải trang (kể cả khi bấm Back).
+   - *Cách xử lý:* Phân biệt `performance.getEntriesByType('navigation')[0]?.type === 'back_forward'` và `event.persisted` (bfcache) → chỉ `scrollTo(0, 0)` khi đi tới trang mới (`navigate`), còn khi bấm **Back/Forward** thì trả về đúng vị trí cuộn cũ của khách!
+10. **🟠 Nâng cấp trang `Search Store` (`/search`) có đầy đủ Bộ lọc chuẩn như `/collections/` + Rà soát đồng bộ Bo Góc toàn site (Ảnh 7):**
+    - Tái sử dụng bộ lọc & sắp xếp chuẩn từ `CollectionBrowser.tsx` ngay trên trang `src/pages/search.astro`.
+    - Quét toàn site (`search.astro`, `collections/[slug].astro` quick category pills, `ContactFlow.tsx`, `Checkout`, `Account`, `FAQ`, `Wholesale`, `Blog`, `Buttons/Inputs/Selects`) loại bỏ 100% các ô input/nút/card còn **vuông góc** → đồng bộ `rounded-lg` / `rounded-full` / `rounded-2xl` theo đúng `AGENTS.md`.
+11. **🟠 Cân đối lại kích thước Ô nhập số lượng (`QuantityInput.tsx`) trên đa màn hình (Ảnh 8):**
+    - Thu gọn chiều rộng & chiều cao `QuantityInput` cân đối hơn theo ngữ cảnh (`compact` ở Cart Drawer/Checkout: `h-9 w-28`, `default` ở PDP/Spotlight: `h-11 w-32 sm:w-36`) để không bị quá to, thô trên iPhone lẫn Desktop.
+12. **🟠 Chống đè nút nổi `Lash Cash` & `Lash Artist Support` lên nội dung ở Mobile (Ảnh 1, 4, 6, 7):**
+    - Tinh chỉnh vị trí/kích thước gọn hơn (hoặc ẩn/thu nhỏ thành icon tròn khi đang cuộn / khi có thanh Sticky Quick Add phía dưới trên PDP) để không đè lên ô số lượng, giá sản phẩm và chữ bài viết Blog trên màn hình điện thoại!
 
 ---
 
