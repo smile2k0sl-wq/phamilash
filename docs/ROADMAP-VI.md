@@ -26,7 +26,15 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 - [ ] **Email Chào mừng Newsletter (`WELCOME10`)**: tự gửi mã giảm giá 10% khi khách đăng ký ở Popup/Footer.
 - [ ] **Email Thông báo đơn hủy / hoàn tiền (`Cancelled / Refunded`)**: thông báo minh bạch tự động từ `/mi-tam`.
 - [ ] **Email Form Liên hệ & Đăng ký sỉ (`Contact Us` / `Wholesale`)**: bắn thông báo về `support@phamilash.com` / `wholesale@phamilash.com` kèm email xác nhận đã tiếp nhận cho khách.
-- [ ] **Thiết lập Reply khách bằng đuôi `@phamilash.com`** (Gmail "Send mail as" qua Resend SMTP miễn phí hoặc Zoho Mail Free Forever — tránh lộ Gmail cá nhân khi trả lời khách).
+- [ ] **Thiết lập Reply khách bằng đuôi `@phamilash.com` — Mẹo 0đ dễ bàn giao nhất cho chị gái (không cần học app mới):**
+  1. Tạo **1 tài khoản Gmail mới hoàn toàn riêng cho shop** (VD: `phamilash.official@gmail.com` — miễn phí 15GB, tách sạch Gmail cá nhân của anh và của chị gái).
+  2. Vào **Cloudflare Dashboard → Email → Email Routing → Destination addresses** → thêm địa chỉ Gmail mới của shop, xác nhận link kích hoạt, rồi đổi đích chuyển tiếp của 4 địa chỉ (`orders@`, `support@`, `wholesale@`, `privacy@phamilash.com`) sang Gmail mới đó.
+  3. Mở Gmail mới của shop trên máy tính → **Cài đặt (bánh răng) → Xem tất cả chế độ cài đặt → Tài khoản và nhập (Accounts and Import) → Gửi thư bằng địa chỉ khác → Thêm địa chỉ email khác**, lần lượt thêm 4 địa chỉ `@phamilash.com` với thông số SMTP miễn phí của Resend:
+     - **SMTP Server:** `smtp.resend.com` · **Port:** `465` (SSL)
+     - **Username:** `resend`
+     - **Password:** mã `RESEND_API_KEY` đang dùng.
+  4. Xác nhận mã OTP gửi về hộp thư đến của Gmail shop, rồi tích chọn **"Trả lời từ cùng một địa chỉ đã nhận thư" (Reply from the same address the message was sent to)**.
+  5. Cài app **Gmail** trên điện thoại chị gái và đăng nhập tài khoản Gmail shop này: chị nhận và trả lời khách **100% hiển thị đuôi `@phamilash.com`**, không bao giờ lộ `@gmail.com`, không cần sửa DNS/MX, 0đ trọn đời.
 
 ---
 
@@ -45,12 +53,18 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
   - Nạp secrets (`ONEPAY_MERCHANT_ID`, `ONEPAY_ACCESS_CODE`, `ONEPAY_HASH_SECRET`, `ONEPAY_SETTLEMENT_CURRENCY`) → bật `ONEPAY_ENABLED=true` → test Return URL + IPN.
 - [ ] **Tắt chế độ Inquiry fallback** (`CHECKOUT_INQUIRY_FALLBACK=false`) sau khi cổng thanh toán online đã chạy ổn định.
 
-### B3. Hoàn thiện Quảng cáo, SEO & Công cụ Google
+### B3. Hoàn thiện Giá bán, Quảng cáo, SEO & Bàn giao cho Chị gái
+- [ ] **Chốt bảng giá USD chính thức (nếu có điều chỉnh):** Kiểm tra lại giá USD trong `/mi-tam` (hoặc file `data-import/PHAMILASH-BANG-GIA-USD-DIEN-GIA.xlsx`) trước khi chạy quảng cáo trả phí.
 - [ ] **Meta Pixel + Conversions API (CAPI)** (`PUBLIC_META_PIXEL_ID`, `META_CAPI_ACCESS_TOKEN`) — chống trùng `event_id`.
 - [ ] **TikTok Pixel + Events API** (`PUBLIC_TIKTOK_PIXEL_ID`, `TIKTOK_EVENTS_ACCESS_TOKEN`) — chống trùng `event_id`.
 - [ ] **Google Search Console:** Xác minh `phamilash.com` và gửi `https://phamilash.com/sitemap.xml` (đã có đủ 250 sản phẩm + 40 bài blog SEO/GEO).
 - [ ] **Google Merchant Center:** Kết nối `https://phamilash.com/feed.xml` chạy Google Shopping miễn phí & trả phí.
 - [ ] **Cập nhật ảnh thật & link MXH thật** trong `/mi-tam` (Hero, Banner sỉ, Câu chuyện thương hiệu, ảnh Blog, Instagram / Pinterest / YouTube).
+- [ ] **Bảo mật tài khoản & Checklist bàn giao cho Chị gái:**
+  - Bật **2FA (xác thực 2 bước)** cho tài khoản Cloudflare, PayPal Business, Resend và Gmail shop.
+  - Thêm email của chị gái vào chính sách **Cloudflare Zero Trust Access** để chị mở `/mi-tam` quản lý đơn hàng trực tiếp trên điện thoại/máy tính.
+  - Gửi chị tài liệu hướng dẫn vận hành tiếng Việt từng bước tại `docs/USER-MANUAL-VI.md`.
+  - Rà soát lần cuối nội dung 5 trang chính sách pháp lý trước khi mở thanh toán thật.
 
 ---
 
