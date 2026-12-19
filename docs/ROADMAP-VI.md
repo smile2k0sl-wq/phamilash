@@ -57,6 +57,7 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 - [ ] **Chốt bảng giá USD chính thức (nếu có điều chỉnh):** Kiểm tra lại giá USD trong `/mi-tam` (hoặc file `data-import/PHAMILASH-BANG-GIA-USD-DIEN-GIA.xlsx`) trước khi chạy quảng cáo trả phí.
 - [ ] **Meta Pixel + Conversions API (CAPI)** (`PUBLIC_META_PIXEL_ID`, `META_CAPI_ACCESS_TOKEN`) — chống trùng `event_id`.
 - [ ] **TikTok Pixel + Events API** (`PUBLIC_TIKTOK_PIXEL_ID`, `TIKTOK_EVENTS_ACCESS_TOKEN`) — chống trùng `event_id`.
+- [ ] **Chuyển toàn bộ 250 Slug sản phẩm sang tiếng Anh chuẩn SEO/AEO/GEO kèm Redirect 301 tự động (làm sau khi BCT duyệt):** Đổi slug tiếng Việt cũ (`mi-fan-volume-4d-...`) sang tiếng Anh trùng tiêu đề (`4d-premade-volume-lash-fans-...`) kèm bảng redirect 301 để không gãy link PDF đã nộp BCT và không ảnh hưởng đồng bộ Sapo (Sapo nối bằng `sapo_variant_id` & `sapo_sku`).
 - [ ] **Google Search Console:** Xác minh `phamilash.com` và gửi `https://phamilash.com/sitemap.xml` (đã có đủ 250 sản phẩm + 40 bài blog SEO/GEO).
 - [ ] **Google Merchant Center:** Kết nối `https://phamilash.com/feed.xml` chạy Google Shopping miễn phí & trả phí.
 - [ ] **Cập nhật ảnh thật & link MXH thật** trong `/mi-tam` (Hero, Banner sỉ, Câu chuyện thương hiệu, ảnh Blog, Instagram / Pinterest / YouTube).

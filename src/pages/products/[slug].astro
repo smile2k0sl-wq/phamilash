@@ -38,7 +38,13 @@ const relatedProducts = allProducts
     if (aSameCat !== bSameCat) return aSameCat - bSameCat;
     return a.salesRank - b.salesRank;
   })
-  .slice(0, 4);
+  .slice(0, 4)
+  .map((p) => ({
+    ...p,
+    description: '',
+    specs: {},
+    images: p.images.slice(0, 2),
+  }));
 
 const siblingCounts: Record<string, number> = {};
 for (const p of allProducts) {

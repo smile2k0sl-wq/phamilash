@@ -115,22 +115,33 @@ export const onRequest = defineMiddleware(async ({ request, url }, next) => {
     if (canEdgeCacheHtml && secured.status === 200) {
       const contentType = secured.headers.get('content-type') ?? '';
       if (contentType.includes('text/html')) {
+        // Buffer HTML once before caching to avoid ReadableStream.tee() backpressure stalls
+        // on larger SSR product pages (>64KB) in Cloudflare Workers.
+        const htmlBuffer = await secured.arrayBuffer();
         const headers = new Headers(secured.headers);
         headers.set('Cache-Control', PUBLIC_HTML_CACHE_CONTROL);
         headers.set('CDN-Cache-Control', PUBLIC_HTML_CDN_CACHE_CONTROL);
-        const cacheableRes = new Response(secured.body, {
-          status: secured.status,
-          statusText: secured.statusText,
-          headers,
-        });
+        headers.set('Content-Length', String(htmlBuffer.byteLength));
+
         if (edgeCache && htmlCacheKey && request.method === 'GET') {
           try {
-            await edgeCache.put(htmlCacheKey, cacheableRes.clone());
+            await edgeCache.put(
+              htmlCacheKey,
+              new Response(htmlBuffer, {
+                status: secured.status,
+                statusText: secured.statusText,
+                headers,
+              }),
+            );
           } catch {
             // Ignore Edge Cache write errors
           }
         }
-        return cacheableRes;
+        return new Response(htmlBuffer, {
+          status: secured.status,
+          statusText: secured.statusText,
+          headers,
+        });
       }
     } else if (
       isPrivateNoStorePath(url.pathname) &&
