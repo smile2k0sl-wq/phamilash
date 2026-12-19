@@ -143,7 +143,6 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 > Đã chọn lọc kỹ các tính năng thực chiến nhất cho ngành mi nối quốc tế (loại bỏ các chiêu popup giả tạo làm giảm uy tín thương hiệu).
 
 - [ ] **Quà tặng tự động theo mốc đơn hàng (Free Gift With Purchase — 2 mốc thưởng trên thanh Giỏ hàng):** Mở rộng thanh Freeship trong Cart Drawer thành 2 mốc (VD: *Đơn từ \$75 → Tặng phụ kiện / mẫu thử miễn phí*; *Đơn từ \$150 → Freeship + Tặng 1 khay Mix mới*) giúp tăng giá trị đơn trung bình (AOV) và giới thiệu dòng sản phẩm mới.
-- [ ] **Gói Dùng thử hoàn tiền cho Khách Sỉ mới (Sample Discovery Pack + Credit Voucher):** Cho phép salon/thợ mi đặt gói dùng thử 3 khay kèm mã hoàn \$15–\$20 áp vào đơn sỉ kế tiếp — phá rào cản niềm tin khi khách Mỹ/Úc/EU đặt hàng lần đầu.
 - [ ] **Trợ lý Quiz chọn Mi thông minh 30 giây (Interactive Lash Finder):** Nâng cấp `LashStudioFinder` thành 3 câu hỏi nhanh (*Kiểu nối → Độ cong ưa thích → Fan sẵn hay tự tạo*) trả ra đúng 3 sản phẩm & thông số + nút **Add All to Cart** 1 chạm.
 - [ ] **Giới thiệu bạn bè / Học viện nối mi (Referral & Ambassador "Give 10%, Get Lash Cash"):** Cấp mã/link giới thiệu riêng cho thợ mi & giảng viên dạy nối mi; học viên dùng mã được giảm đơn đầu, người giới thiệu tự động nhận điểm *Lash Cash* khi đơn hoàn tất.
 - [ ] **Tài khoản Salon VIP / B2B duyệt trong `/mi-tam`:** Chị gái duyệt 1 nút cho đối tác sỉ quen → khách đăng nhập `/account` tự động thấy mức chiết khấu VIP cố định (15%–25%) trên toàn site + nút xuất báo giá PDF.
