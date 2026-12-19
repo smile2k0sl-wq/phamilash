@@ -13,19 +13,33 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 
 ---
 
-## Giai đoạn A — Đang chờ xử lý / Ưu tiên ngay khi có danh sách & hạn mức mới
+## Giai đoạn A — Ưu tiên SỐ 1 (SEO/AEO/GEO + Tự động hóa Email chuẩn WooCommerce + UI)
 
-### A1. Hoàn thiện Giao diện Mobile & Đa Màn Hình (Storefront + Admin)
-- [ ] Nhận danh sách gom lỗi giao diện mobile (375–430px), tablet (768–1024px) và desktop rộng (1440px–2560px) từ chủ shop và xử lý trọn gói 1 lượt.
-- [ ] QA lại toàn bộ trang chủ, bộ sưu tập, chi tiết sản phẩm, giỏ hàng, checkout, blog và `/mi-tam` trên đa màn hình.
+### A1. Nâng cấp Tối ưu SEO / AEO / GEO Quốc tế Toàn Diện
+- [ ] **Đổi toàn bộ 250 Slug sản phẩm sang tiếng Anh chuẩn SEO/AEO/GEO + Bảng Redirect 301 tự động:**
+  - Chuyển slug tiếng Việt cũ (`mi-fan-volume-4d-005-cong-c-1000-fan`) sang tiếng Anh trùng tiêu đề (`4d-premade-volume-lash-fans-005-c-curl-1000-fans`).
+  - Lưu bảng ánh xạ `old_slug → new_slug` trả về **HTTP 301 Permanent Redirect** để **không gãy link PDF đã nộp Bộ Công Thương**, không mất index Google, và không ảnh hưởng đồng bộ kho Sapo (vì Sapo nối bằng `sapo_variant_id` + `sapo_sku`).
+- [ ] **Tối ưu AEO / GEO cho công cụ tìm kiếm AI (ChatGPT, Perplexity, Google AI Overviews, Claude):**
+  - Tạo **`/llms.txt`** & **`/llms-full.txt`** chuẩn quốc tế liệt kê thương hiệu, danh mục, chính sách giao vận toàn cầu, dòng sản phẩm chủ lực và 40 bài kiến thức nối mi để AI trích dẫn trực tiếp `phamilash.com`.
+  - Tối ưu **`/robots.txt`** mở tường minh cho `Googlebot`, `OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot` đồng thời chặn quét `/mi-tam`, `/cart`, `/checkout`, `/account`.
+  - Hoàn thiện **`canonical` URL**, **Open Graph (`og:title`, `og:description`, `og:image`, `og:price:amount`)** và **Twitter Card** trên 100% trang Sản phẩm, Danh mục, Blog và Trang chủ.
+  - Bổ sung **`FAQPage` Schema + `MerchantReturnPolicy` + `OfferShippingDetails`** vào JSON-LD trang sản phẩm để hiển thị sao đánh giá, giá USD, tình trạng còn hàng và chính sách ship/đổi trả ngay trên Google Search & AI Answers.
 
-### A2. Hệ thống Email Thông Báo & Bộ Email Template Luxury (Resend Free — 3.000 email/tháng)
-- [ ] **Thiết kế bộ Email Template chuẩn thương hiệu Phami Lash** (cùng phong cách Luxury Invoice: Espresso `#22201F`, Blush `#E4A3B5`, Burgundy `#8F3855`, logo chính thức, hiển thị đẹp trên Gmail Mobile, Apple Mail, Outlook).
-- [ ] **Bổ sung BCC về chủ shop (`orders@phamilash.com`) & `reply_to`** cho email xác nhận đơn đã thanh toán (`sendOrderConfirmationEmail`), đồng bộ với email `pending_inquiry` đã bật.
-- [ ] **Email Xác nhận Giao hàng & Mã vận đơn (`Shipping Confirmation + Tracking`)**: tự động gửi cho khách ngay khi chủ shop cập nhật trạng thái `shipped` + mã vận đơn trong `/mi-tam`.
-- [ ] **Email Chào mừng Newsletter (`WELCOME10`)**: tự gửi mã giảm giá 10% khi khách đăng ký ở Popup/Footer.
-- [ ] **Email Thông báo đơn hủy / hoàn tiền (`Cancelled / Refunded`)**: thông báo minh bạch tự động từ `/mi-tam`.
-- [ ] **Email Form Liên hệ & Đăng ký sỉ (`Contact Us` / `Wholesale`)**: bắn thông báo về `support@phamilash.com` / `wholesale@phamilash.com` kèm email xác nhận đã tiếp nhận cho khách.
+### A2. Tự động hóa 100% Email Giao Dịch & Bộ Template Luxury (Chuẩn WooCommerce — Resend Free 3.000 thư/tháng)
+- [ ] **Bộ Email Template Luxury đồng bộ thương hiệu Phami Lash** (Espresso `#22201F`, Blush `#E4A3B5`, Burgundy `#8F3855`, logo chính thức, hiển thị đẹp trên Gmail Mobile, Apple Mail, Outlook).
+- [ ] **Tự động hóa 2 chiều (Khách + Chủ shop `orders@phamilash.com`) cho toàn bộ 8 sự kiện:**
+  1. Đơn `pending_inquiry` (đã có — nâng cấp giao diện Luxury Template).
+  2. Đơn `paid` (bổ sung **BCC tự động về `orders@phamilash.com`** + `reply_to` + link mở nhanh đơn trong `/mi-tam`).
+  3. **Chuyển trạng thái `processing` / `shipped` + Mã vận đơn** trong `/mi-tam` → tự động bắn email báo đã gửi hàng kèm link theo dõi cho khách (chị gái không cần tự gõ tiếng Anh).
+  4. **Chuyển trạng thái `delivered`** → tự động gửi email cảm ơn & xác nhận đã giao thành công.
+  5. **Chuyển trạng thái `cancelled` / `refunded`** → tự động gửi email thông báo hủy/hoàn tiền minh bạch + tùy chọn tự hoàn tồn kho.
+  6. **Chào mừng Newsletter (`WELCOME10`)** → tự gửi mã giảm giá 10% ngay khi khách đăng ký.
+  7. **Form Liên hệ (`Contact Us`) & Đăng ký Sỉ (`Wholesale`)** → tự động gửi thông báo về `support@` / `wholesale@phamilash.com` kèm email xác nhận đã tiếp nhận cho khách.
+  8. **Báo hàng về (`Back in Stock`)** → nâng cấp lên Luxury Template (tự chạy khi restock từ Sapo hoặc bấm nút trong `/mi-tam`).
+- [ ] **Hoàn thiện các tính năng còn thiếu so với WooCommerce trong `/mi-tam`:**
+  - **Order Timeline & Customer Order Notes:** Nhật ký lịch sử từng mốc đơn hàng (đặt đơn, thanh toán, trừ kho Sapo, đã gửi email nào) + ô **"Gửi ghi chú cho khách qua Email"** và nút **"Gửi lại Email hóa đơn (Resend Email)"** 1 chạm.
+  - **Tab Quản lý Mã Giảm Giá (Coupons CRUD) đầy đủ trong `/mi-tam`:** Tạo/sửa/tắt mã giảm giá (% hoặc $ cố định), đơn tối thiểu, giới hạn số lượt dùng, ngày hết hạn (không cần đụng DB).
+  - **Hoàn tồn kho tự động (Restock on Cancel/Refund):** Khi chị gái chuyển đơn sang Hủy/Hoàn tiền trong `/mi-tam`, hiện 1 checkbox hoàn lại tồn kho D1 + Sapo an toàn.
 - [ ] **Thiết lập Reply khách bằng đuôi `@phamilash.com` — Mẹo 0đ dễ bàn giao nhất cho chị gái (không cần học app mới):**
   1. Tạo **1 tài khoản Gmail mới hoàn toàn riêng cho shop** (VD: `phamilash.official@gmail.com` — miễn phí 15GB, tách sạch Gmail cá nhân của anh và của chị gái).
   2. Vào **Cloudflare Dashboard → Email → Email Routing → Destination addresses** → thêm địa chỉ Gmail mới của shop, xác nhận link kích hoạt, rồi đổi đích chuyển tiếp của 4 địa chỉ (`orders@`, `support@`, `wholesale@`, `privacy@phamilash.com`) sang Gmail mới đó.
@@ -35,6 +49,11 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
      - **Password:** mã `RESEND_API_KEY` đang dùng.
   4. Xác nhận mã OTP gửi về hộp thư đến của Gmail shop, rồi tích chọn **"Trả lời từ cùng một địa chỉ đã nhận thư" (Reply from the same address the message was sent to)**.
   5. Cài app **Gmail** trên điện thoại chị gái và đăng nhập tài khoản Gmail shop này: chị nhận và trả lời khách **100% hiển thị đuôi `@phamilash.com`**, không bao giờ lộ `@gmail.com`, không cần sửa DNS/MX, 0đ trọn đời.
+  6. Dán sẵn chữ ký HTML & 6 mẫu trả lời nhanh từ `docs/GMAIL-SIGNATURE-AND-TEMPLATES.html`.
+
+### A3. Hoàn thiện Giao diện Mobile & Đa Màn Hình (Storefront + Admin)
+- [ ] Nhận danh sách gom lỗi giao diện mobile (375–430px), tablet (768–1024px) và desktop rộng (1440px–2560px) từ chủ shop và xử lý trọn gói 1 lượt.
+- [ ] QA lại toàn bộ trang chủ, bộ sưu tập, chi tiết sản phẩm, giỏ hàng, checkout, blog và `/mi-tam` trên đa màn hình.
 
 ---
 
@@ -57,7 +76,6 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 - [ ] **Chốt bảng giá USD chính thức (nếu có điều chỉnh):** Kiểm tra lại giá USD trong `/mi-tam` (hoặc file `data-import/PHAMILASH-BANG-GIA-USD-DIEN-GIA.xlsx`) trước khi chạy quảng cáo trả phí.
 - [ ] **Meta Pixel + Conversions API (CAPI)** (`PUBLIC_META_PIXEL_ID`, `META_CAPI_ACCESS_TOKEN`) — chống trùng `event_id`.
 - [ ] **TikTok Pixel + Events API** (`PUBLIC_TIKTOK_PIXEL_ID`, `TIKTOK_EVENTS_ACCESS_TOKEN`) — chống trùng `event_id`.
-- [ ] **Chuyển toàn bộ 250 Slug sản phẩm sang tiếng Anh chuẩn SEO/AEO/GEO kèm Redirect 301 tự động (làm sau khi BCT duyệt):** Đổi slug tiếng Việt cũ (`mi-fan-volume-4d-...`) sang tiếng Anh trùng tiêu đề (`4d-premade-volume-lash-fans-...`) kèm bảng redirect 301 để không gãy link PDF đã nộp BCT và không ảnh hưởng đồng bộ Sapo (Sapo nối bằng `sapo_variant_id` & `sapo_sku`).
 - [ ] **Google Search Console:** Xác minh `phamilash.com` và gửi `https://phamilash.com/sitemap.xml` (đã có đủ 250 sản phẩm + 40 bài blog SEO/GEO).
 - [ ] **Google Merchant Center:** Kết nối `https://phamilash.com/feed.xml` chạy Google Shopping miễn phí & trả phí.
 - [ ] **Cập nhật ảnh thật & link MXH thật** trong `/mi-tam` (Hero, Banner sỉ, Câu chuyện thương hiệu, ảnh Blog, Instagram / Pinterest / YouTube).
