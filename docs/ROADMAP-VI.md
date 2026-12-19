@@ -51,9 +51,18 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
   5. Cài app **Gmail** trên điện thoại chị gái và đăng nhập tài khoản Gmail shop này: chị nhận và trả lời khách **100% hiển thị đuôi `@phamilash.com`**, không bao giờ lộ `@gmail.com`, không cần sửa DNS/MX, 0đ trọn đời.
   6. Dán sẵn chữ ký HTML & 6 mẫu trả lời nhanh từ `docs/GMAIL-SIGNATURE-AND-TEMPLATES.html`.
 
-### A3. Hoàn thiện Giao diện Mobile & Đa Màn Hình — 12 Hạng Mục Chủ Shop Đã Gom (Chi tiết kèm Nguyên nhân gốc)
+### A3. Hoàn thiện Hiệu Năng Siêu Nhẹ & Giao diện Mobile / Đa Màn Hình (13+ Hạng Mục)
 
 > **Lưu ý kiểm tra đa màn hình:** Chủ shop không có nhiều thiết bị test nên bắt buộc QA tự động (Playwright + kiểm tra layout) đủ 4 mốc: **Mobile 375–390px, Mobile lớn 430px, Tablet 768–1024px, Desktop 1440–1920px**.
+
+0. **🔴 [ƯU TIÊN TUYỆT ĐỐI #0 — NGUYÊN NHÂN CHÍNH GÂY LAG/CHẬM/TRẮNG TRANG] Giảm 95% dung lượng HTML Trang chủ (`1.14 MB` → `<80 KB`) & `/collections/all` (`3.03 MB` → `<100 KB`):**
+   - *Đo thực tế 2026-12-19:* `/` đang nặng `1.14 MB` HTML, `/collections/all` nặng `3.03 MB` HTML (`ttfb 1.67s`, `total 1.98s`), `/products/mi-fan-6d-1000-fan` nặng `262 KB` — nguyên nhân là toàn bộ mảng 3.215 `variants` đang bị nhồi thẳng vào HTML để phục vụ `QuickViewModal`!
+   - *Giải pháp triệt để (không giảm trải nghiệm mua):*
+     1. Tạo endpoint siêu nhẹ `GET /api/products/[slug]` (đọc từ 3-tier cache, `Cache-Control: public, max-age=60, s-maxage=300`) trả về đầy đủ `variants` của đúng 1 sản phẩm.
+     2. Nâng cấp `QuickViewModal.tsx` khi mở lên nếu `product.variants` là bản rút gọn thì tự fetch `/api/products/[slug]` trong ~30ms (kèm skeleton nhỏ gọn) để hiển thị đủ 100% Curl / Dimension / Length / tồn kho.
+     3. Chuyển `SmartProductCard` (trên Trang chủ, `/collections/`, `/search`, Related PDP) nhận `ProductCardSummary` siêu gọn (chỉ `id`, `slug`, `title`, `images[0..1]`, `minPriceUsdCents`, `compareAtPriceCents`, `variantCount`, `inStock`, `badges`, `facetSummary` cho bộ lọc) — **KHÔNG nhồi 50–100 `variants` vào HTML nữa!**
+     4. Chuyển lọc/phân trang `/collections/[slug]` sang nhẹ hoàn toàn (không nhồi 3.215 biến thể vào `<astro-island props>`), mục tiêu **mọi trang tải `<0.4s` ngay cả trên 4G**!
+   - *Hạ tầng khuyến nghị trước Go-Live chạy Ads:* Nâng cấp **Cloudflare Workers Paid ($5/tháng)** (mở trần CPU từ `10ms` → `30.000ms` và D1 từ `5M/ngày` → `25 Tỷ dòng/tháng` bằng 1 cú bấm trên Dashboard, không cần đổi code).
 
 1. **✅ [ĐÃ XỬ LÝ LIVE] Lỗi màn trắng / tải file + Phân trang + Xóa gạch ngang thừa + Bo tròn tab danh mục ở `/collections/` (Ảnh 5 & ảnh `/collections/all`):**
    - Đã rút gọn dữ liệu truyền vào `CollectionBrowser` (bỏ `description`, `specs`, ảnh phụ thừa — giữ đủ `variants`), thêm **Phân trang 24 sản phẩm/trang** (giảm tải trang `All Products` / `Sale` cực nhẹ), xóa đường gạch ngang trên thừa (`border-y` → `border-b`) và bo tròn toàn bộ tab chuyển danh mục (`rounded-full`).

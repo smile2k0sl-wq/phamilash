@@ -37,8 +37,9 @@
   - Preserve `cachedCatalogRead` (`src/lib/cache/catalog-cache.ts`: L1 Worker RAM 60s → L2 Edge `caches.default` 5m → L3 KV `SESSION` 30m fresh / 24h stale-if-error fallback) and `buildNormalizedHtmlCacheUrl` (`src/lib/cache/edge-headers.ts`: strips `utm_*`, `fbclid`, `gclid`, `ttclid`, etc.).
 - **No `ReadableStream.tee()` Deadlock in Middleware:**
   - In `src/middleware.ts`, ALWAYS buffer `text/html` responses via `await secured.arrayBuffer()` before calling `edgeCache.put(...)`. NEVER call `edgeCache.put(key, res.clone())` on an unbuffered Astro SSR stream — pages >64KB (such as multi-variant PDPs) will hit Web Streams backpressure deadlock and hang/timeout!
-- **Variant Integrity on Product Cards:**
-  - `SmartProductCard` passes its in-memory `product` prop directly into `QuickViewModal`. NEVER truncate `product.variants` when slimming payloads on Homepage or PDP related shelves (only strip heavy `description`, `specs`, and extra images beyond index 2).
+- **Variant Integrity & Lean HTML Budget (`<100 KB` target):**
+  - Currently `SmartProductCard` passes its in-memory `product` prop directly into `QuickViewModal`, which inflated `/` HTML to `1.14 MB` and `/collections/all` to `3.03 MB` after importing 250 products / 3,215 variants.
+  - **NEVER** blindly truncate `variants` without wiring an on-demand fetch (it causes `"2 options available"` regression). Instead, the proper architectural upgrade (Priority #0 in `ROADMAP-VI.md` A3) is: add `GET /api/products/[slug]` (edge-cached) so `QuickViewModal` loads full variants on open, and pass lightweight card summaries (`variantCount`, min/compare prices, facet values) to Homepage / Collection / PDP related cards so HTML drops below `100 KB`.
 - **Sapo POS 2-Way Inventory-Only Contract (Strict):**
   - **NEVER push website orders to Sapo** (owner forbids it to avoid mixing international web orders with Shopee/TikTok/domestic POS orders).
   - Sapo webhooks (`src/pages/api/webhooks/sapo.ts` + `src/lib/sapo/catalog-sync.ts`) ONLY update `stock_quantity` on existing variants (never overwrite manual `/mi-tam` English titles, USD prices, images, or SEO), auto-import new export-safe items as `draft` (filtering liquids/glues/batteries), skip unchanged stock writes, and ONLY invalidate `products` cache when a variant crosses the `0 ↔ >0` stock boundary.
