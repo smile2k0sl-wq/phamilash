@@ -86,6 +86,8 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 12. **🟠 Thiết kế lại nút nổi `Lash Cash` (dạng tab dính mép trái) & giữ gọn Linh vật `Lash Artist Support`:**
     - **`Lash Cash`:** Làm dạng icon tab dính sát mép trái màn hình (giống tai nắm gọn, không che nội dung), khi nhấn vào mới mở rộng ra modal/panel.
     - **`Lash Artist Support` (Linh vật):** Giữ nguyên vị trí góc phải dưới quen thuộc trên desktop; trên mobile thu gọn thành nút tròn avatar linh vật nhỏ gọn (ẩn thanh chữ dài *"Lash Artist Support"*) để vừa giữ nhận diện dễ thương vừa không đè chữ/giá sản phẩm.
+13. **🟠 Nâng cấp nút `SALE` trên thanh điều hướng (`SiteHeader.tsx` + `BaseLayout.astro`):**
+    - Hiển thị tự động **`SALE · Starting at $X`** (hoặc tự quy đổi theo tiền tệ khách chọn) lấy động từ **biến thể giảm giá thấp nhất còn hàng trong D1** (tự cập nhật khi đổi giá/chạy Flash Sale; thiết kế gọn `whitespace-nowrap` để không làm vỡ dòng thanh menu trên laptop/tablet/mobile).
 
 ---
 
