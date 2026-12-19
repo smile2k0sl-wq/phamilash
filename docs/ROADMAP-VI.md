@@ -116,6 +116,14 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
    - Tích hợp thanh toán định kỳ tự động qua **PayPal Subscriptions / Stripe Subscriptions**.
    - **Điều kiện triển khai:** chỉ làm sau khi tài khoản PayPal Business / Stripe Live đã được duyệt và bật chính thức.
 
+### C4. 6 Nâng cấp Quản trị & Tăng chuyển đổi chuẩn WooCommerce (100% Cloudflare Free)
+- [ ] **Tạo đơn thủ công + Link thanh toán 1 chạm (Manual Order / Pay-by-Link):** Tạo đơn nháp trong `/mi-tam` cho khách sỉ chốt qua WhatsApp/Instagram/Email (chọn mã, áp giá sỉ riêng) → copy link thanh toán PayPal/OnePAY gửi khách 1 chạm, tự trừ kho Sapo.
+- [ ] **Sổ Khách hàng & LTV (Customers CRM):** Gom lịch sử theo từng khách hàng (tổng chi tiêu, số đơn, quốc gia, điểm *Lash Cash*, ghi chú nội bộ *"Salon Mỹ hay lấy 0.05 D curl"*).
+- [ ] **Báo cáo nâng cao theo Sản phẩm / Độ cong / Quốc gia:** Thống kê Top sản phẩm/size bán chạy và Doanh thu theo quốc gia (Mỹ, Úc, EU, Canada...) ngay trong `/mi-tam` để tối ưu Ads và nhập hàng.
+- [ ] **Đánh giá kèm Ảnh thật của khách (Photo Reviews):** Cho phép khách tải 1–3 ảnh bộ mi nối thực tế lên R2 khi gửi đánh giá (chờ duyệt trong `/mi-tam`).
+- [ ] **Combo / Mua kèm tiết kiệm (Frequently Bought Together / Product Bundles):** Gợi ý combo trực tiếp dưới nút Mua (VD: *Khay Fan + Nhíp gắp + Phụ kiện giảm thêm \$5*) để tăng giá trị đơn trung bình (AOV).
+- [ ] **Cảnh báo sắp hết hàng cho Chủ shop (Low Stock Alert):** Tự động gom danh sách mã bán chạy tụt tồn kho dưới ngưỡng (VD `≤ 5`) báo 1 lần/ngày qua Email/Telegram.
+
 ---
 
 ## Giai đoạn D — Tự động hóa Vận hành & Mở rộng Quy mô (Post-Go-Live)
@@ -127,3 +135,16 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 - [ ] **Đăng nhập thật bằng Google / Apple OAuth tại `/account`:** Cho phép khách quốc tế đăng nhập 1 chạm, đồng bộ *Saved Lash Templates* và tích điểm *Lash Cash* xuyên thiết bị.
 - [ ] **Tùy chọn mở lại `Digital Lash Try-On`:** Bật lại cờ `enableDigitalTryOn` trong `/mi-tam` khi có bộ ảnh mẫu mắt / tài nguyên AR riêng của Phami Lash.
 - [ ] **Mở rộng hạ tầng khi traffic vượt gói Free (>100.000 lượt/ngày):** Nâng cấp Cloudflare Workers Paid ($5/tháng) bằng 1 cú bấm trên Dashboard, không cần sửa code hay đổi kiến trúc.
+
+---
+
+## Giai đoạn E — Tối đa hóa Chuyển đổi & Giữ chân khách chuẩn Toàn cầu (Shopify Plus / Sephora / Lash Brands)
+
+> Đã chọn lọc kỹ các tính năng thực chiến nhất cho ngành mi nối quốc tế (loại bỏ các chiêu popup giả tạo làm giảm uy tín thương hiệu).
+
+- [ ] **Quà tặng tự động theo mốc đơn hàng (Free Gift With Purchase — 2 mốc thưởng trên thanh Giỏ hàng):** Mở rộng thanh Freeship trong Cart Drawer thành 2 mốc (VD: *Đơn từ \$75 → Tặng phụ kiện / mẫu thử miễn phí*; *Đơn từ \$150 → Freeship + Tặng 1 khay Mix mới*) giúp tăng giá trị đơn trung bình (AOV) và giới thiệu dòng sản phẩm mới.
+- [ ] **Gói Dùng thử hoàn tiền cho Khách Sỉ mới (Sample Discovery Pack + Credit Voucher):** Cho phép salon/thợ mi đặt gói dùng thử 3 khay kèm mã hoàn \$15–\$20 áp vào đơn sỉ kế tiếp — phá rào cản niềm tin khi khách Mỹ/Úc/EU đặt hàng lần đầu.
+- [ ] **Trợ lý Quiz chọn Mi thông minh 30 giây (Interactive Lash Finder):** Nâng cấp `LashStudioFinder` thành 3 câu hỏi nhanh (*Kiểu nối → Độ cong ưa thích → Fan sẵn hay tự tạo*) trả ra đúng 3 sản phẩm & thông số + nút **Add All to Cart** 1 chạm.
+- [ ] **Giới thiệu bạn bè / Học viện nối mi (Referral & Ambassador "Give 10%, Get Lash Cash"):** Cấp mã/link giới thiệu riêng cho thợ mi & giảng viên dạy nối mi; học viên dùng mã được giảm đơn đầu, người giới thiệu tự động nhận điểm *Lash Cash* khi đơn hoàn tất.
+- [ ] **Tài khoản Salon VIP / B2B duyệt trong `/mi-tam`:** Chị gái duyệt 1 nút cho đối tác sỉ quen → khách đăng nhập `/account` tự động thấy mức chiết khấu VIP cố định (15%–25%) trên toàn site + nút xuất báo giá PDF.
+- [ ] **Gợi ý mua kèm thông minh theo ngữ cảnh Giỏ hàng (Smart Contextual Cross-Sell):** Tự nhận diện món còn thiếu trong giỏ (VD: khách đã chọn *Premade Fans* nhưng chưa có *Nhíp gắp* hoặc *Băng keo/Gel pad* → tự ưu tiên gợi ý đúng nhóm bổ trợ đó ngay trong Cart Drawer).
