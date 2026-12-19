@@ -55,14 +55,13 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 
 > **Lưu ý kiểm tra đa màn hình:** Chủ shop không có nhiều thiết bị test nên bắt buộc QA tự động (Playwright + kiểm tra layout) đủ 4 mốc: **Mobile 375–390px, Mobile lớn 430px, Tablet 768–1024px, Desktop 1440–1920px**.
 
-1. **🔴 [NGHIÊM TRỌNG] Lỗi màn trắng / trình duyệt hỏi tải file `.txt`/`.html` khi bấm vào trang hoặc lọc `/collections/` (Ảnh 5):**
-   - *Nguyên nhân gốc:* `src/pages/collections/[slug].astro` đang truyền toàn bộ 250 sản phẩm × 3.215 biến thể kèm full `description`, `specs`, `seoMeta`, toàn bộ ảnh vào `<CollectionBrowser client:load allProducts={products} />` làm HTML của `/collections/all` phình to nhiều MB → vượt giới hạn CPU/stream Cloudflare Workers Free → cắt luồng giữa chừng gây trắng trang hoặc bật hộp thoại tải file!
-   - *Cách xử lý:* Lược sạch `description`, `specs`, `seoMeta` và ảnh thừa (giữ đủ `variants` nhẹ cho Quick View + bộ lọc), bổ sung phân trang / "Load more" mượt (VD 24 sp/lượt) trên `CollectionBrowser.tsx`, và đảm bảo `Content-Type: text/html; charset=utf-8` chuẩn mọi nhánh trong `middleware.ts`.
+1. **✅ [ĐÃ XỬ LÝ LIVE] Lỗi màn trắng / tải file + Phân trang + Xóa gạch ngang thừa + Bo tròn tab danh mục ở `/collections/` (Ảnh 5 & ảnh `/collections/all`):**
+   - Đã rút gọn dữ liệu truyền vào `CollectionBrowser` (bỏ `description`, `specs`, ảnh phụ thừa — giữ đủ `variants`), thêm **Phân trang 24 sản phẩm/trang** (giảm tải trang `All Products` / `Sale` cực nhẹ), xóa đường gạch ngang trên thừa (`border-y` → `border-b`) và bo tròn toàn bộ tab chuyển danh mục (`rounded-full`).
 2. **🔴 Lỗi chọn biến thể `LENGTH` bị gạch ngang (hết hàng) nhưng vẫn hiện `IN STOCK` & thêm giỏ/checkout được (Ảnh 1):**
    - *Nguyên nhân:* Một số sản phẩm (như *Chestnut Brown Lash Extension Tray*) có biến thể thực tế lưu `length = null` trong khi biến thể khác có `"Mixed Lengths"`, làm nút `Mixed Lengths` hiện gạch ngang mờ dù biến thể đang chọn vẫn còn hàng (`stock > 0`).
    - *Cách xử lý:* Trong `ProductDetailClient.tsx` & `QuickViewModal.tsx`, ẩn nhóm chọn thuộc tính nếu biến thể hiện tại không dùng thuộc tính đó hoặc chỉ có 1 giá trị không khả dụng; đồng thời khóa chặt cả nút `Add to Cart` / `Quick Add` / Checkout nếu biến thể thực sự `stock <= 0` hoặc chưa khớp biến thể hợp lệ.
-3. **🟠 Bộ lọc `AVAILABILITY` chọn `In stock` hoặc `Out of stock` không hiện chấm tròn đã chọn (Ảnh 2–3):**
-   - *Cách xử lý:* Kiểm tra và đồng bộ lại state & giá trị radio (`'all' | 'in-stock' | 'out-of-stock'`) trong `CollectionBrowser.tsx` để dấu chấm đen (active radio) luôn hiển thị đúng tùy chọn đang chọn trên cả Desktop sidebar và Mobile filter drawer.
+3. **✅ [ĐÃ XỬ LÝ LIVE] Bộ lọc `AVAILABILITY` chọn `In stock` hoặc `Out of stock` không hiện chấm tròn đã chọn (Ảnh 2–3):**
+   - *Nguyên nhân:* `filterPanels` render cả ở desktop sidebar ẩn lẫn mobile drawer dùng chung `name="availability-..."` làm xung đột radio trình duyệt. Đã tách `scope` (`desktop`/`mobile`) + thay bằng nút radio custom chấm tròn sắc nét.
 4. **🟠 Ẩn nhóm chọn `DIMENSION` / `CURL` thừa khi sản phẩm chỉ có 1 giá trị cố định (Ảnh 4):**
    - *Cách xử lý:* Với các sản phẩm mi fan cố định (VD chỉ có 1 `4D` hoặc 1 `C Curl`), ẩn hàng nút chọn thừa (không bắt khách nhìn/bấm 1 nút duy nhất không đổi được) trong `ProductDetailClient.tsx` & `QuickViewModal.tsx`, chỉ giữ các thuộc tính có `>= 2` lựa chọn (như `LENGTH 8mm–16mm`).
 5. **🟠 Bổ sung `Saved Studio Trays` (Yêu thích) vào Nav Menu Mobile (`SiteHeader.tsx`):**
@@ -72,7 +71,7 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
 7. **🟠 Sửa lỗi tràn lề phải trên Mobile ở Blog, Shipping Policy và rà soát toàn site (Ảnh 6):**
    - *Nguyên nhân:* Ảnh/bảng/khối `KEY TAKEAWAYS` hoặc container không có `min-w-0 max-w-full overflow-x-clip` khiến lề phải bị cắt sát mép trên iPhone 390px.
    - *Cách xử lý:* Rà soát toàn bộ `blogs/news/[slug].astro`, `pages/[slug].astro`, `pages/*.astro`, `index.astro`, đảm bảo mọi container, ảnh, bảng (`overflow-x-auto`) và chữ dài (`break-words`) đều chuẩn padding `px-4 sm:px-6 lg:px-10 xl:px-12` trên mobile.
-   - *⚠️ Lưu ý BCT:* Riêng `shipping-policy` & `Contact Us`, **chỉ sửa CSS bố cục/bo góc, tuyệt đối không đổi 1 chữ nội dung pháp lý** (xác nhận với chủ shop trước khi sửa nếu muốn giữ đóng băng 100%).
+   - *✅ Chủ shop đã duyệt:* Xử lý luôn cho `shipping-policy` & `Contact Us` — **chỉ chỉnh thuần CSS khung lề & bo góc, tuyệt đối không đổi 1 chữ nội dung pháp lý BCT**.
 8. **🟠 Thêm nút `View All Guides` / `Xem tất cả` ở khối Blog trên Trang chủ (`src/pages/index.astro`):**
    - Gắn nút dẫn thẳng tới `/blogs/news` ngay tiêu đề/cuối section Blog ở Trang chủ.
 9. **🟠 Cơ chế Cuộn Trang thông minh (Mở trang mới → lên đầu trang; Bấm Back → giữ đúng vị trí cũ):**
@@ -83,8 +82,9 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
     - Quét toàn site (`search.astro`, `collections/[slug].astro` quick category pills, `ContactFlow.tsx`, `Checkout`, `Account`, `FAQ`, `Wholesale`, `Blog`, `Buttons/Inputs/Selects`) loại bỏ 100% các ô input/nút/card còn **vuông góc** → đồng bộ `rounded-lg` / `rounded-full` / `rounded-2xl` theo đúng `AGENTS.md`.
 11. **🟠 Cân đối lại kích thước Ô nhập số lượng (`QuantityInput.tsx`) trên đa màn hình (Ảnh 8):**
     - Thu gọn chiều rộng & chiều cao `QuantityInput` cân đối hơn theo ngữ cảnh (`compact` ở Cart Drawer/Checkout: `h-9 w-28`, `default` ở PDP/Spotlight: `h-11 w-32 sm:w-36`) để không bị quá to, thô trên iPhone lẫn Desktop.
-12. **🟠 Chống đè nút nổi `Lash Cash` & `Lash Artist Support` lên nội dung ở Mobile (Ảnh 1, 4, 6, 7):**
-    - Tinh chỉnh vị trí/kích thước gọn hơn (hoặc ẩn/thu nhỏ thành icon tròn khi đang cuộn / khi có thanh Sticky Quick Add phía dưới trên PDP) để không đè lên ô số lượng, giá sản phẩm và chữ bài viết Blog trên màn hình điện thoại!
+12. **🟠 Thiết kế lại nút nổi `Lash Cash` (dạng tab dính mép trái) & giữ gọn Linh vật `Lash Artist Support`:**
+    - **`Lash Cash`:** Làm dạng icon tab dính sát mép trái màn hình (giống tai nắm gọn, không che nội dung), khi nhấn vào mới mở rộng ra modal/panel.
+    - **`Lash Artist Support` (Linh vật):** Giữ nguyên vị trí góc phải dưới quen thuộc (không dịch chuyển lung tung tránh che phần khác); trên mobile chỉ làm nút/linh vật tinh gọn vừa vặn để tránh đè chữ.
 
 ---
 

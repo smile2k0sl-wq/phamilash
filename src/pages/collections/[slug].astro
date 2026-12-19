@@ -33,6 +33,15 @@ for (const p of allCatalogProducts) {
 
 const { category, products, availableFacets } = collectionData;
 
+// Strip heavy unused prose/specs/extra images while preserving 100% of variants
+// for client-side filtering & Quick View (slashes /collections/all HTML size & prevents Worker stalls).
+const slimCollectionProducts = products.map((p) => ({
+  ...p,
+  description: '',
+  specs: {},
+  images: p.images.slice(0, 2),
+}));
+
 const siteUrl = (Astro.site ?? Astro.url).origin;
 const jsonLd = [
   buildBreadcrumbJsonLd(
@@ -75,7 +84,7 @@ const jsonLd = [
         {allCategories.slice(0, 10).map((cat) => (
           <a
             href={`/collections/${cat.slug}`}
-            class={`border px-3 py-1.5 text-[11px] font-medium tracking-[0.1em] uppercase transition ${
+            class={`rounded-full border px-3.5 py-1.5 text-[11px] font-medium tracking-[0.08em] uppercase transition ${
               cat.slug === category.slug
                 ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
                 : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
@@ -91,7 +100,7 @@ const jsonLd = [
   <CollectionBrowser
     client:load
     collectionSlug={category.slug}
-    allProducts={products}
+    allProducts={slimCollectionProducts}
     initialFilters={initialFilters}
     availableFacets={availableFacets}
     siblingCounts={siblingCounts}

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Accordion from '@radix-ui/react-accordion';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react';
 import type {
   CollectionFilterParams,
   CollectionSortOption,
@@ -43,6 +43,8 @@ const EMPTY_FILTERS: CollectionFilterParams = {
   sort: 'featured',
 };
 
+const PAGE_SIZE = 24;
+
 export default function CollectionBrowser({
   collectionSlug,
   allProducts,
@@ -52,11 +54,14 @@ export default function CollectionBrowser({
 }: Props) {
   const [filters, setFilters] = useState<CollectionFilterParams>(initialFilters);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const gridTopRef = useRef<HTMLDivElement>(null);
 
   // Sync URL query params on every filter/sort change so Back preserves state
   const updateFilters = (
     updater: (prev: CollectionFilterParams) => CollectionFilterParams,
   ) => {
+    setCurrentPage(1);
     setFilters((prev) => {
       const next = updater(prev);
       if (typeof window !== 'undefined') {
@@ -101,6 +106,40 @@ export default function CollectionBrowser({
     () => filterAndSortProducts(allProducts, filters),
     [allProducts, filters],
   );
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIdx = (safePage - 1) * PAGE_SIZE;
+  const paginatedProducts = useMemo(
+    () => filteredProducts.slice(pageStartIdx, pageStartIdx + PAGE_SIZE),
+    [filteredProducts, pageStartIdx],
+  );
+
+  const goToPage = (page: number) => {
+    const target = Math.max(1, Math.min(totalPages, page));
+    if (target === safePage) return;
+    setCurrentPage(target);
+    if (typeof window !== 'undefined') {
+      const top = gridTopRef.current
+        ? gridTopRef.current.getBoundingClientRect().top + window.scrollY - 96
+        : 0;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
+  };
+
+  const visiblePageNumbers = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: Array<number | 'ellipsis'> = [1];
+    if (safePage > 3) pages.push('ellipsis');
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let p = start; p <= end; p += 1) pages.push(p);
+    if (safePage < totalPages - 2) pages.push('ellipsis');
+    pages.push(totalPages);
+    return pages;
+  }, [safePage, totalPages]);
 
   const activeChips = useMemo(() => {
     const chips: Array<{ label: string; onRemove: () => void }> = [];
@@ -150,7 +189,7 @@ export default function CollectionBrowser({
     return chips;
   }, [filters]);
 
-  const filterPanels = (
+  const renderFilterPanels = (scope: 'desktop' | 'mobile') => (
     <Accordion.Root
       type="multiple"
       defaultValue={['availability', 'dimension', 'curl', 'price']}
@@ -165,27 +204,54 @@ export default function CollectionBrowser({
           </Accordion.Trigger>
         </Accordion.Header>
         <Accordion.Content className="pt-3">
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2.5 text-xs">
             {(
               [
                 ['all', 'All items'],
                 ['in-stock', 'In stock'],
                 ['out-of-stock', 'Out of stock / Restocking'],
               ] as const
-            ).map(([val, label]) => (
-              <label key={val} className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  name={`availability-${collectionSlug}`}
-                  checked={(filters.availability ?? 'all') === val}
-                  onChange={() =>
-                    updateFilters((p) => ({ ...p, availability: val }))
-                  }
-                  className="accent-[var(--color-ink)]"
-                />
-                <span className="font-light text-[var(--color-ink)]">{label}</span>
-              </label>
-            ))}
+            ).map(([val, label]) => {
+              const isSelected = (filters.availability ?? 'all') === val;
+              return (
+                <label
+                  key={val}
+                  className="flex cursor-pointer items-center gap-2.5 select-none"
+                >
+                  <input
+                    type="radio"
+                    name={`availability-${collectionSlug}-${scope}`}
+                    value={val}
+                    checked={isSelected}
+                    onChange={() =>
+                      updateFilters((p) => ({ ...p, availability: val }))
+                    }
+                    className="sr-only"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition ${
+                      isSelected
+                        ? 'border-[var(--color-ink)] bg-[var(--color-ink)]'
+                        : 'border-[var(--color-border-strong)] bg-white'
+                    }`}
+                  >
+                    {isSelected && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                    )}
+                  </span>
+                  <span
+                    className={
+                      isSelected
+                        ? 'font-medium text-[var(--color-ink)]'
+                        : 'font-light text-[var(--color-ink)]'
+                    }
+                  >
+                    {label}
+                  </span>
+                </label>
+              );
+            })}
           </div>
         </Accordion.Content>
       </Accordion.Item>
@@ -376,9 +442,12 @@ export default function CollectionBrowser({
   );
 
   return (
-    <div className="w-full px-4 py-8 sm:px-6 lg:px-10 lg:py-12 xl:px-12">
+    <div
+      ref={gridTopRef}
+      className="w-full px-4 pt-5 pb-10 sm:px-6 lg:px-10 lg:pt-6 lg:pb-12 xl:px-12"
+    >
       {/* Top Toolbar: Mobile Filter Button + Count + 8-Mode Sort Dropdown */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[var(--color-border)] py-3 lg:gap-4 lg:py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3.5 lg:gap-4">
         <button
           type="button"
           onClick={() => setMobileFilterOpen(true)}
@@ -474,7 +543,7 @@ export default function CollectionBrowser({
                 </button>
               )}
             </div>
-            {filterPanels}
+            {renderFilterPanels('desktop')}
           </div>
         </aside>
 
@@ -496,22 +565,91 @@ export default function CollectionBrowser({
               </button>
             </div>
           ) : (
-            <div
-              data-testid="collection-product-grid"
-              className="grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 min-[1920px]:grid-cols-6"
-            >
-              {filteredProducts.map((product) => (
-                <SmartProductCard
-                  key={product.id}
-                  product={product}
-                  siblingCount={
-                    product.siblingGroupId
-                      ? siblingCounts[product.siblingGroupId]
-                      : undefined
-                  }
-                />
-              ))}
-            </div>
+            <>
+              <div
+                data-testid="collection-product-grid"
+                className="grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 min-[1920px]:grid-cols-6"
+              >
+                {paginatedProducts.map((product) => (
+                  <SmartProductCard
+                    key={product.id}
+                    product={product}
+                    siblingCount={
+                      product.siblingGroupId
+                        ? siblingCounts[product.siblingGroupId]
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <nav
+                  aria-label="Pagination"
+                  className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[var(--color-border)] pt-6 sm:flex-row"
+                >
+                  <p className="text-xs font-light text-[var(--color-muted)]">
+                    Showing{' '}
+                    <strong className="font-semibold text-[var(--color-ink)]">
+                      {pageStartIdx + 1}–{Math.min(pageStartIdx + PAGE_SIZE, filteredProducts.length)}
+                    </strong>{' '}
+                    of{' '}
+                    <strong className="font-semibold text-[var(--color-ink)]">
+                      {filteredProducts.length}
+                    </strong>{' '}
+                    products
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => goToPage(safePage - 1)}
+                      disabled={safePage <= 1}
+                      aria-label="Previous page"
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-[var(--color-border-strong)] bg-white px-3 text-xs font-medium text-[var(--color-ink)] transition hover:border-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Prev</span>
+                    </button>
+
+                    {visiblePageNumbers.map((item, idx) =>
+                      item === 'ellipsis' ? (
+                        <span
+                          key={`el-${idx}`}
+                          className="px-1.5 text-xs text-[var(--color-muted)]"
+                        >
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => goToPage(item)}
+                          aria-current={item === safePage ? 'page' : undefined}
+                          className={`inline-flex h-9 min-w-[36px] items-center justify-center rounded-lg border px-2.5 text-xs font-medium transition ${
+                            item === safePage
+                              ? 'border-[var(--color-ink)] bg-[var(--color-ink)] text-white'
+                              : 'border-[var(--color-border-strong)] bg-white text-[var(--color-ink)] hover:border-[var(--color-ink)]'
+                          }`}
+                        >
+                          {item}
+                        </button>
+                      ),
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => goToPage(safePage + 1)}
+                      disabled={safePage >= totalPages}
+                      aria-label="Next page"
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-[var(--color-border-strong)] bg-white px-3 text-xs font-medium text-[var(--color-ink)] transition hover:border-[var(--color-ink)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <span className="hidden sm:inline">Next</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </nav>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -533,7 +671,7 @@ export default function CollectionBrowser({
                 <X className="h-5 w-5" />
               </Dialog.Close>
             </div>
-            <div className="flex-1 overflow-y-auto px-5 py-2">{filterPanels}</div>
+            <div className="flex-1 overflow-y-auto px-5 py-2">{renderFilterPanels('mobile')}</div>
             <div className="flex gap-3 border-t border-[var(--color-border)] p-4">
               <button
                 type="button"
