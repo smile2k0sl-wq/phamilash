@@ -5,9 +5,11 @@ import {
   invalidateCatalogCache,
 } from '../../src/lib/cache/catalog-cache';
 import {
+  buildNormalizedHtmlCacheUrl,
   isPrivateNoStorePath,
   isPublicCacheableStorefrontRequest,
 } from '../../src/lib/cache/edge-headers';
+import { buildOrderInquiryEmailHtml } from '../../src/lib/payments/email';
 import {
   buildBatchLuxuryInvoicesHtml,
   buildLuxuryPhamiLashInvoiceHtml,
@@ -248,5 +250,27 @@ describe('Public Edge HTML Cache & Private No-Store Route Guards', () => {
       expect(isPublicCacheableStorefrontRequest(new Request(url), url)).toBe(false);
       expect(isPrivateNoStorePath(p)).toBe(true);
     }
+  });
+
+  it('strips ad/tracking query parameters while preserving functional storefront query parameters', () => {
+    const adHome = new URL(
+      'https://phamilash.com/?fbclid=IwAR123&utm_source=meta&utm_medium=cpc&ttclid=abc',
+    );
+    expect(buildNormalizedHtmlCacheUrl(adHome)).toBe('https://phamilash.com/');
+
+    const filteredCollection = new URL(
+      'https://phamilash.com/collections/premade-volume-fans?sort=price-asc&utm_campaign=summer&curl=CC&gclid=xyz',
+    );
+    expect(buildNormalizedHtmlCacheUrl(filteredCollection)).toBe(
+      'https://phamilash.com/collections/premade-volume-fans?curl=CC&sort=price-asc',
+    );
+  });
+
+  it('builds clear unpaid Pro-Forma Invoice inquiry email HTML without claiming Paid', () => {
+    const order = makeOrder('PHM-2026-99AB12');
+    const mail = buildOrderInquiryEmailHtml(order, 'https://phamilash.com');
+    expect(mail.subject).toContain('PHM-2026-99AB12');
+    expect(mail.html).toContain('Estimated Total (USD · Unpaid)');
+    expect(mail.html).not.toContain('Total Paid');
   });
 });

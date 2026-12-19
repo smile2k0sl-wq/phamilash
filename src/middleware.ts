@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { getCloudflareEdgeCache } from './lib/cache/catalog-cache';
 import {
+  buildNormalizedHtmlCacheUrl,
   isPrivateNoStorePath,
   isPublicCacheableStorefrontRequest,
   PRIVATE_NO_STORE_CACHE_CONTROL,
@@ -94,7 +95,7 @@ export const onRequest = defineMiddleware(async ({ request, url }, next) => {
       isPublicCacheableStorefrontRequest(request, url);
     const edgeCache = canEdgeCacheHtml ? getCloudflareEdgeCache() : null;
     const htmlCacheKey = edgeCache
-      ? new Request(`${url.origin}${url.pathname}${url.search}`, { method: 'GET' })
+      ? new Request(buildNormalizedHtmlCacheUrl(url), { method: 'GET' })
       : null;
 
     if (edgeCache && htmlCacheKey && request.method === 'GET') {

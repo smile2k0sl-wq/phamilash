@@ -9,6 +9,7 @@ import {
   isLocalPaymentSimulatorAllowed,
   type PaymentGatewayProvider,
 } from '../../lib/payments';
+import { sendOrderInquiryEmail } from '../../lib/payments/email';
 import { resolveCommerceRepository } from '../../lib/repositories';
 import {
   checkRateLimit,
@@ -255,12 +256,18 @@ export const POST: APIRoute = async ({ request, url }) => {
         await repo.addNewsletterSubscriber({ email: cleanEmail, source: 'footer' }).catch(() => {});
       }
 
+      // Best-effort confirmation email to customer + BCC orders@phamilash.com (never blocks response)
+      const emailResult = await sendOrderInquiryEmail(env, inquiryOrder, siteOrigin).catch(
+        () => null,
+      );
+
       return json({
         ok: true,
         mode: 'inquiry',
         provider: 'inquiry',
         orderNumber: inquiryOrder.orderNumber,
         order: inquiryOrder,
+        emailDispatched: Boolean(emailResult?.sent),
       });
     }
 

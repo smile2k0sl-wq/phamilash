@@ -21,6 +21,7 @@ import {
   type ProductVariantRow,
 } from '../../db/schema';
 import { SEED_BLOG_ARTICLES } from '../../db/seed';
+import { listBlogArticles } from '../blog/articles';
 import {
   DEFAULT_FEATURE_FLAGS,
   resolveFeatureFlags,
@@ -535,6 +536,22 @@ export class D1Repository implements CommerceRepository {
   }
 
   async getBlogArticles(): Promise<BlogArticleSummary[]> {
+    try {
+      const live = await listBlogArticles({ includeDrafts: false });
+      if (live.length > 0) {
+        return live.map((a) => ({
+          slug: a.slug,
+          title: a.title,
+          excerpt: a.excerpt,
+          category: a.category,
+          publishedAt: a.publishedAt,
+          readTimeMinutes: a.readTimeMinutes,
+          imageUrl: a.coverImageUrl || '',
+        }));
+      }
+    } catch {
+      // Fallback to built-in seed articles
+    }
     return [...SEED_BLOG_ARTICLES];
   }
 
@@ -543,9 +560,10 @@ export class D1Repository implements CommerceRepository {
     if (!q) {
       return { query, products: [], collections: [], articles: [] };
     }
-    const [activeProducts, cats] = await Promise.all([
+    const [activeProducts, cats, blogArticlesList] = await Promise.all([
       this.getProducts(),
       this.getCategories(),
+      this.getBlogArticles(),
     ]);
 
     const matchedProducts = activeProducts.filter((p) => {
@@ -571,7 +589,7 @@ export class D1Repository implements CommerceRepository {
         c.slug.toLowerCase().includes(q),
     );
 
-    const matchedArticles = SEED_BLOG_ARTICLES.filter(
+    const matchedArticles = blogArticlesList.filter(
       (a) =>
         a.title.toLowerCase().includes(q) ||
         a.excerpt.toLowerCase().includes(q) ||
@@ -994,6 +1012,20 @@ export class D1Repository implements CommerceRepository {
     return this.hydrateOrders(rows);
   }
 
+  async getOrdersByEmail(email: string): Promise<AdminOrder[]> {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return [];
+    const db = await this.getDb();
+    // Uses idx_orders_email (exact match on normalized lowercase customer_email)
+    const rows = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.customerEmail, clean))
+      .orderBy(desc(orders.createdAt))
+      .limit(100);
+    return this.hydrateOrders(rows);
+  }
+
   async getOrderById(orderId: string): Promise<AdminOrder | null> {
     const db = await this.getDb();
     const rows = await db
@@ -1055,56 +1087,94 @@ export class D1Repository implements CommerceRepository {
 
   async createOrder(input: CreateOrderInput): Promise<AdminOrder> {
     const db = await this.getDb();
-    const id = `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-    const orderNumber = `PHM-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const id = `ord-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     const now = new Date().toISOString();
+    const year = new Date().getUTCFullYear();
     const initialStatus = input.initialPaymentStatus ?? 'pending';
 
-    await db.insert(orders).values({
-      id,
-      orderNumber,
-      customerEmail: input.customerEmail.trim().toLowerCase(),
-      customerName: input.customerName.trim(),
-      shippingAddressJson: JSON.stringify(input.shippingAddress),
-      shippingZone: input.shippingZone,
-      orderNote: input.orderNote,
-      displayCurrency: input.displayCurrency,
-      chargedCurrency: 'USD',
-      subtotalCents: input.subtotalCents,
-      shippingCents: input.shippingCents,
-      discountCents: input.discountCents,
-      totalCents: input.totalCents,
-      paymentProvider: input.paymentProvider,
-      paymentIntentId: input.paymentIntentId ?? null,
-      gatewayOrderRef: input.gatewayOrderRef ?? null,
-      settlementCurrency: input.settlementCurrency ?? 'USD',
-      settlementAmountMinor: input.settlementAmountMinor ?? input.totalCents,
-      settlementFxRate: Math.round(input.settlementFxRate ?? 1),
-      consentAcceptedAt: input.consentAcceptedAt ?? null,
-      marketingOptIn: Boolean(input.marketingOptIn),
-      piiAnonymizedAt: null,
-      paymentStatus: initialStatus,
-      fulfillmentStatus: 'unfulfilled',
-      sapoOrderId: null,
-      trackingNumber: null,
-      createdAt: now,
-    });
+    const makeOrderNumber = () => {
+      const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const bytes = new Uint8Array(6);
+      crypto.getRandomValues(bytes);
+      let code = '';
+      for (const b of bytes) code += alphabet[b % alphabet.length];
+      return `PHM-${year}-${code}`;
+    };
 
-    for (let i = 0; i < input.items.length; i += 1) {
-      const item = input.items[i];
-      await db.insert(orderItems).values({
-        id: `oi-${Date.now()}-${i}-${Math.floor(Math.random() * 1000)}`,
-        orderId: id,
-        variantId: item.variantId,
-        sku: item.sku,
-        titleSnapshot: item.titleSnapshot,
-        variantSnapshot: item.variantSnapshot,
-        quantity: item.quantity,
-        unitPriceCents: item.unitPriceCents,
-      });
+    let orderNumber = makeOrderNumber();
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        await db.insert(orders).values({
+          id,
+          orderNumber,
+          customerEmail: input.customerEmail.trim().toLowerCase(),
+          customerName: input.customerName.trim(),
+          shippingAddressJson: JSON.stringify(input.shippingAddress),
+          shippingZone: input.shippingZone,
+          orderNote: input.orderNote,
+          displayCurrency: input.displayCurrency,
+          chargedCurrency: 'USD',
+          subtotalCents: input.subtotalCents,
+          shippingCents: input.shippingCents,
+          discountCents: input.discountCents,
+          totalCents: input.totalCents,
+          paymentProvider: input.paymentProvider,
+          paymentIntentId: input.paymentIntentId ?? null,
+          gatewayOrderRef: input.gatewayOrderRef ?? null,
+          settlementCurrency: input.settlementCurrency ?? 'USD',
+          settlementAmountMinor: input.settlementAmountMinor ?? input.totalCents,
+          settlementFxRate: Math.round(input.settlementFxRate ?? 1),
+          consentAcceptedAt: input.consentAcceptedAt ?? null,
+          marketingOptIn: Boolean(input.marketingOptIn),
+          piiAnonymizedAt: null,
+          paymentStatus: initialStatus,
+          fulfillmentStatus: 'unfulfilled',
+          sapoOrderId: null,
+          trackingNumber: null,
+          createdAt: now,
+        });
+        break;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (attempt < 3 && msg.toLowerCase().includes('unique') && msg.toLowerCase().includes('order_number')) {
+          orderNumber = makeOrderNumber();
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (input.items.length > 0) {
+      const itemStmts = input.items.map((item, i) =>
+        this.d1
+          .prepare(
+            `INSERT INTO order_items (id, order_id, variant_id, sku, title_snapshot, variant_snapshot, quantity, unit_price_cents)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            `oi-${Date.now()}-${i}-${crypto.randomUUID().slice(0, 6)}`,
+            id,
+            item.variantId,
+            item.sku,
+            item.titleSnapshot,
+            item.variantSnapshot,
+            item.quantity,
+            item.unitPriceCents,
+          ),
+      );
+      await this.d1.batch(itemStmts);
 
       if (initialStatus === 'paid') {
-        await this.decrementStockForItem(item.variantId, item.quantity);
+        const stockStmts = input.items.map((item) =>
+          this.d1
+            .prepare(
+              `UPDATE product_variants
+               SET stock_quantity = MAX(0, stock_quantity - ?)
+               WHERE id = ?`,
+            )
+            .bind(item.quantity, item.variantId),
+        );
+        await this.d1.batch(stockStmts);
       }
     }
 

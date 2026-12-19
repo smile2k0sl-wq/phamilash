@@ -8,6 +8,49 @@ export const PUBLIC_HTML_CDN_CACHE_CONTROL =
 
 export const PRIVATE_NO_STORE_CACHE_CONTROL = 'private, no-store';
 
+const STRIPPED_TRACKING_PARAM_EXACT = new Set([
+  'fbclid',
+  'gclid',
+  'gbraid',
+  'wbraid',
+  'dclid',
+  'ttclid',
+  'msclkid',
+  'twclid',
+  'yclid',
+  'igshid',
+  'srsltid',
+  'mc_cid',
+  'mc_eid',
+  '_gl',
+  '_ga',
+  'ref',
+]);
+
+/**
+ * Strips ad/analytics tracking query parameters (`utm_*`, `fbclid`, `gclid`, `ttclid`, etc.)
+ * and canonicalizes remaining storefront query parameters so ad clicks share a single Edge Cache entry.
+ */
+export function buildNormalizedHtmlCacheUrl(url: URL): string {
+  if (!url.search) {
+    return `${url.origin}${url.pathname}`;
+  }
+  const kept: Array<[string, string]> = [];
+  for (const [rawKey, value] of url.searchParams.entries()) {
+    const key = rawKey.toLowerCase();
+    if (key.startsWith('utm_') || STRIPPED_TRACKING_PARAM_EXACT.has(key)) {
+      continue;
+    }
+    kept.push([rawKey, value]);
+  }
+  if (kept.length === 0) {
+    return `${url.origin}${url.pathname}`;
+  }
+  kept.sort((a, b) => (a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0])));
+  const qs = new URLSearchParams(kept).toString();
+  return `${url.origin}${url.pathname}?${qs}`;
+}
+
 /**
  * Returns true if the request is a public, cookie-independent storefront HTML page
  * safe to cache at Cloudflare Edge POPs (reduces D1 + Workers usage by 90%–99%

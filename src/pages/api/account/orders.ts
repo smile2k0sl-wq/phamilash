@@ -28,10 +28,7 @@ export const GET: APIRoute = async ({ request, url }) => {
   }
 
   const { repo } = await resolveCommerceRepository();
-  const allOrders = await repo.getOrders();
-  const matched = allOrders.filter(
-    (o) => o.customerEmail.trim().toLowerCase() === email,
-  );
+  const matched = await repo.getOrdersByEmail(email);
 
   return new Response(JSON.stringify({ orders: matched, loyalty: calculateLashCashSummary(matched) }), {
     status: 200,

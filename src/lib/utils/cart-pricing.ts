@@ -62,28 +62,68 @@ export async function calculateServerCart(
   const displayCurrency = options.displayCurrency ?? 'USD';
   const lines: PricedCartLine[] = [];
 
-  for (const item of items) {
-    const qty = Math.max(0, Math.floor(item.quantity));
-    if (qty <= 0) continue;
+  const normalizedItems = items
+    .map((item) => ({
+      variantId: item.variantId,
+      qty: Math.max(0, Math.floor(item.quantity)),
+    }))
+    .filter((item) => item.qty > 0);
 
-    const found = await repo.getVariantById(item.variantId);
-    if (!found) continue;
+  if (normalizedItems.length > 0) {
+    const uniqueVariantIds = Array.from(
+      new Set(normalizedItems.map((i) => i.variantId)),
+    );
+    // Batch-resolve catalog metadata (from 3-tier cache) + authoritative live stock/price (1 indexed D1 query)
+    const [allProducts, liveInventory] = await Promise.all([
+      repo.getProducts().catch(() => []),
+      repo.getInventoryByVariantIds(uniqueVariantIds).catch(() => []),
+    ]);
 
-    const { product, variant } = found;
-    lines.push({
-      variantId: variant.id,
-      productId: product.id,
-      productSlug: product.slug,
-      title: product.title,
-      sku: variant.sku,
-      optionLabel: variant.optionLabel ?? variant.sku,
-      imageUrl: variant.imageUrl ?? product.images[0] ?? '',
-      quantity: qty,
-      unitPriceUsdCents: variant.priceUsdCents,
-      lineTotalUsdCents: variant.priceUsdCents * qty,
-      stockQuantity: variant.stockQuantity,
-      inStock: variant.isActive && variant.stockQuantity >= qty,
-    });
+    const cachedVariantMap = new Map<
+      string,
+      {
+        product: (typeof allProducts)[number];
+        variant: (typeof allProducts)[number]['variants'][number];
+      }
+    >();
+    for (const product of allProducts) {
+      for (const variant of product.variants) {
+        cachedVariantMap.set(variant.id, { product, variant });
+      }
+    }
+
+    const liveInvMap = new Map(liveInventory.map((inv) => [inv.variantId, inv]));
+
+    for (const { variantId, qty } of normalizedItems) {
+      const found =
+        cachedVariantMap.get(variantId) ?? (await repo.getVariantById(variantId));
+      if (!found) continue;
+
+      const { product, variant } = found;
+      const liveInv = liveInvMap.get(variant.id);
+      const unitPriceUsdCents = liveInv
+        ? liveInv.priceUsdCents
+        : variant.priceUsdCents;
+      const stockQuantity = liveInv
+        ? liveInv.stockQuantity
+        : variant.stockQuantity;
+      const isVariantSellable = liveInv ? liveInv.inStock : variant.isActive;
+
+      lines.push({
+        variantId: variant.id,
+        productId: product.id,
+        productSlug: product.slug,
+        title: product.title,
+        sku: variant.sku,
+        optionLabel: variant.optionLabel ?? variant.sku,
+        imageUrl: variant.imageUrl ?? product.images[0] ?? '',
+        quantity: qty,
+        unitPriceUsdCents,
+        lineTotalUsdCents: unitPriceUsdCents * qty,
+        stockQuantity,
+        inStock: isVariantSellable && stockQuantity >= qty,
+      });
+    }
   }
 
   const totalItemQuantity = lines.reduce((sum, l) => sum + l.quantity, 0);

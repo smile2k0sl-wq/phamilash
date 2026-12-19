@@ -498,6 +498,14 @@ export class MockRepository implements CommerceRepository {
     return [...this.ordersState];
   }
 
+  async getOrdersByEmail(email: string): Promise<AdminOrder[]> {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return [];
+    return this.ordersState.filter(
+      (o) => o.customerEmail.trim().toLowerCase() === clean,
+    );
+  }
+
   async getOrderById(orderId: string): Promise<AdminOrder | null> {
     return this.ordersState.find((o) => o.id === orderId) ?? null;
   }
@@ -534,9 +542,11 @@ export class MockRepository implements CommerceRepository {
   async createOrder(input: CreateOrderInput): Promise<AdminOrder> {
     const id = `ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const initialStatus = input.initialPaymentStatus ?? 'pending';
+    const year = new Date().getUTCFullYear();
+    const suffix = Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, '0');
     const order: AdminOrder = {
       id,
-      orderNumber: `PHM-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      orderNumber: `PHM-${year}-${suffix}`,
       customerEmail: input.customerEmail,
       customerName: input.customerName,
       shippingAddress: input.shippingAddress,

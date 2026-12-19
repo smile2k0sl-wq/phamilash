@@ -1,12 +1,30 @@
 import type { APIRoute } from 'astro';
 import { resolveCommerceRepository } from '../../lib/repositories';
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+} from '../../lib/security/rate-limit';
 
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ request, url }) => {
+  const rl = checkRateLimit({
+    key: `inventory:${getClientIp(request)}`,
+    limit: 60,
+    windowSeconds: 60,
+  });
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSeconds);
+  }
+
   const rawIds = url.searchParams.get('ids') ?? '';
-  const variantIds = rawIds
-    .split(',')
-    .map((id) => id.trim())
-    .filter(Boolean);
+  const variantIds = Array.from(
+    new Set(
+      rawIds
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 100);
 
   if (variantIds.length === 0) {
     return new Response(

@@ -213,6 +213,7 @@ export interface CommerceRepository {
 
   // Orders & Fulfillment
   getOrders(): Promise<AdminOrder[]>;
+  getOrdersByEmail(email: string): Promise<AdminOrder[]>;
   getOrderById(orderId: string): Promise<AdminOrder | null>;
   getOrderByNumber(orderNumber: string): Promise<AdminOrder | null>;
   getOrderByPaymentIntentId(paymentIntentId: string): Promise<AdminOrder | null>;

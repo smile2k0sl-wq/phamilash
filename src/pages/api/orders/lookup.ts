@@ -1,7 +1,21 @@
 import type { APIRoute } from 'astro';
 import { resolveCommerceRepository } from '../../../lib/repositories';
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+} from '../../../lib/security/rate-limit';
 
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ request, url }) => {
+  const rl = checkRateLimit({
+    key: `order-lookup:${getClientIp(request)}`,
+    limit: 20,
+    windowSeconds: 60,
+  });
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSeconds);
+  }
+
   const orderNumber = (url.searchParams.get('order') ?? '').trim();
   const email = (url.searchParams.get('email') ?? '').trim();
 

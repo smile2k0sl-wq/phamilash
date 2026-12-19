@@ -1,18 +1,41 @@
 import type { APIRoute } from 'astro';
 import { resolveCommerceRepository } from '../../lib/repositories';
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+  readJsonBodyLimited,
+} from '../../lib/security/rate-limit';
 import { isHoneypotTriggered, verifyTurnstileToken } from '../../lib/security/turnstile';
+
+interface ReviewPayload {
+  productId?: string;
+  authorName?: string;
+  rating?: number;
+  title?: string;
+  body?: string;
+  turnstileToken?: string;
+  website?: string;
+}
 
 export const POST: APIRoute = async ({ request }) => {
   try {
-    const body = (await request.json()) as {
-      productId?: string;
-      authorName?: string;
-      rating?: number;
-      title?: string;
-      body?: string;
-      turnstileToken?: string;
-      website?: string;
-    };
+    const rl = checkRateLimit({
+      key: `reviews:${getClientIp(request)}`,
+      limit: 8,
+      windowSeconds: 60,
+    });
+    if (!rl.allowed) {
+      return rateLimitExceededResponse(rl.retryAfterSeconds);
+    }
+    const parsed = await readJsonBodyLimited<ReviewPayload>(request, 16_384);
+    if (!parsed.ok) {
+      return new Response(JSON.stringify({ ok: false, error: parsed.error }), {
+        status: parsed.status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const body = parsed.data;
 
     if (isHoneypotTriggered(body as Record<string, unknown>)) {
       return new Response(JSON.stringify({ ok: true, message: 'Submitted.' }), {

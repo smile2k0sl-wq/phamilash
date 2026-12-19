@@ -1,5 +1,11 @@
 import type { APIRoute } from 'astro';
 import { resolveCommerceRepository } from '../../lib/repositories';
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+  readJsonBodyLimited,
+} from '../../lib/security/rate-limit';
 import { isHoneypotTriggered, verifyTurnstileToken } from '../../lib/security/turnstile';
 
 interface NewsletterBody {
@@ -11,7 +17,22 @@ interface NewsletterBody {
 
 export const POST: APIRoute = async ({ request }) => {
   try {
-    const body = (await request.json()) as NewsletterBody;
+    const rl = checkRateLimit({
+      key: `newsletter:${getClientIp(request)}`,
+      limit: 10,
+      windowSeconds: 60,
+    });
+    if (!rl.allowed) {
+      return rateLimitExceededResponse(rl.retryAfterSeconds);
+    }
+    const parsed = await readJsonBodyLimited<NewsletterBody>(request, 16_384);
+    if (!parsed.ok) {
+      return new Response(JSON.stringify({ ok: false, error: parsed.error }), {
+        status: parsed.status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const body = parsed.data;
     if (isHoneypotTriggered(body as Record<string, unknown>)) {
       return new Response(JSON.stringify({ ok: true, message: 'Subscribed.' }), {
         status: 200,

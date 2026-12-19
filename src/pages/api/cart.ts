@@ -1,5 +1,11 @@
 import type { APIRoute } from 'astro';
 import { resolveCommerceRepository } from '../../lib/repositories';
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+  readJsonBodyLimited,
+} from '../../lib/security/rate-limit';
 import type { ClientCartItem } from '../../lib/types';
 import { calculateServerCart } from '../../lib/utils/cart-pricing';
 import { getCountryMarket } from '../../lib/utils/currency';
@@ -12,8 +18,24 @@ interface CartRequestBody {
 
 export const POST: APIRoute = async ({ request }) => {
   try {
-    const body = (await request.json()) as CartRequestBody;
-    const rawItems = Array.isArray(body.items) ? body.items : [];
+    const rl = checkRateLimit({
+      key: `cart:${getClientIp(request)}`,
+      limit: 60,
+      windowSeconds: 60,
+    });
+    if (!rl.allowed) {
+      return rateLimitExceededResponse(rl.retryAfterSeconds);
+    }
+
+    const parsed = await readJsonBodyLimited<CartRequestBody>(request, 65_536);
+    if (!parsed.ok) {
+      return new Response(JSON.stringify({ error: parsed.error }), {
+        status: parsed.status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    const body = parsed.data;
+    const rawItems = Array.isArray(body.items) ? body.items.slice(0, 100) : [];
     const safeItems: ClientCartItem[] = rawItems
       .filter(
         (item): item is ClientCartItem =>
