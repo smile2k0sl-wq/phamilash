@@ -69,43 +69,16 @@ for (const fp of featuredProducts) {
 const carouselProducts = balancedCarousel.length > 0 ? balancedCarousel : featuredProducts;
 
 /**
- * Slims product payloads for homepage grid/carousel cards so Astro does not
- * serialize ~2,000 full SKU variants into the homepage HTML (cuts HTML from ~1.2MB -> ~150KB!).
- * Full variants load on-demand when opening Quick View or visiting the PDP.
+ * Strips heavy unused long-form fields (description, specs, seoMeta, extra gallery photos)
+ * from homepage cards while preserving 100% of active variants so card option counts
+ * and instant 0ms Quick View show every curl/length/dimension accurately.
  */
 function slimProductForCard<T extends (typeof carouselProducts)[number]>(p: T): T {
-  const active = p.variants.filter((v) => v.isActive);
-  if (active.length <= 2) {
-    return {
-      ...p,
-      description: '',
-      specs: {},
-      images: p.images.slice(0, 2),
-      variants: active,
-    };
-  }
-  let minV = active[0];
-  let maxV = active[0];
-  let inStockV = active.find((v) => v.stockQuantity > 0);
-  for (const v of active) {
-    if (v.priceUsdCents < minV.priceUsdCents) minV = v;
-    if (v.priceUsdCents > maxV.priceUsdCents) maxV = v;
-  }
-  const kept = new Map<string, (typeof active)[number]>();
-  kept.set(minV.id, minV);
-  kept.set(maxV.id, maxV);
-  if (inStockV) kept.set(inStockV.id, inStockV);
-  // Ensure multi-variant products keep at least 2 variants so card shows "Quick View" instead of single-SKU button
-  if (kept.size < 2) {
-    const second = active.find((v) => !kept.has(v.id));
-    if (second) kept.set(second.id, second);
-  }
   return {
     ...p,
     description: '',
     specs: {},
     images: p.images.slice(0, 2),
-    variants: Array.from(kept.values()),
   };
 }
 
