@@ -72,8 +72,9 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
    - *Nguyên nhân:* Ảnh/bảng/khối `KEY TAKEAWAYS` hoặc container không có `min-w-0 max-w-full overflow-x-clip` khiến lề phải bị cắt sát mép trên iPhone 390px.
    - *Cách xử lý:* Rà soát toàn bộ `blogs/news/[slug].astro`, `pages/[slug].astro`, `pages/*.astro`, `index.astro`, đảm bảo mọi container, ảnh, bảng (`overflow-x-auto`) và chữ dài (`break-words`) đều chuẩn padding `px-4 sm:px-6 lg:px-10 xl:px-12` trên mobile.
    - *✅ Chủ shop đã duyệt:* Xử lý luôn cho `shipping-policy` & `Contact Us` — **chỉ chỉnh thuần CSS khung lề & bo góc, tuyệt đối không đổi 1 chữ nội dung pháp lý BCT**.
-8. **🟠 Thêm nút `View All Guides` / `Xem tất cả` ở khối Blog trên Trang chủ (`src/pages/index.astro`):**
-   - Gắn nút dẫn thẳng tới `/blogs/news` ngay tiêu đề/cuối section Blog ở Trang chủ.
+8. **🟠 Thêm nút `View All Guides` ở khối Blog Trang chủ + Phân trang & Lọc chủ đề cho trang `/blogs/news` (`src/pages/index.astro`, `src/pages/blogs/news/index.astro`):**
+   - Gắn nút `View All Guides` dẫn thẳng tới `/blogs/news` ở Trang chủ.
+   - Bổ sung **Phân trang 12 bài/trang** (kèm lọc nhanh theo chủ đề bài viết) cho trang `/blogs/news` đang có 40 bài viết để tải cực nhẹ, không phải cuộn quá dài trên mobile/desktop.
 9. **🟠 Cơ chế Cuộn Trang thông minh (Mở trang mới → lên đầu trang; Bấm Back → giữ đúng vị trí cũ):**
    - *Nguyên nhân:* Đoạn script trong `BaseLayout.astro` hiện ép `history.scrollRestoration = 'manual'` + `window.scrollTo(0, 0)` ở mọi lần tải trang (kể cả khi bấm Back).
    - *Cách xử lý:* Phân biệt `performance.getEntriesByType('navigation')[0]?.type === 'back_forward'` và `event.persisted` (bfcache) → chỉ `scrollTo(0, 0)` khi đi tới trang mới (`navigate`), còn khi bấm **Back/Forward** thì trả về đúng vị trí cuộn cũ của khách!
@@ -84,7 +85,7 @@ Hồ sơ `phamilash.com` hiện đang ở trạng thái **Chờ duyệt**. Trong
     - Thu gọn chiều rộng & chiều cao `QuantityInput` cân đối hơn theo ngữ cảnh (`compact` ở Cart Drawer/Checkout: `h-9 w-28`, `default` ở PDP/Spotlight: `h-11 w-32 sm:w-36`) để không bị quá to, thô trên iPhone lẫn Desktop.
 12. **🟠 Thiết kế lại nút nổi `Lash Cash` (dạng tab dính mép trái) & giữ gọn Linh vật `Lash Artist Support`:**
     - **`Lash Cash`:** Làm dạng icon tab dính sát mép trái màn hình (giống tai nắm gọn, không che nội dung), khi nhấn vào mới mở rộng ra modal/panel.
-    - **`Lash Artist Support` (Linh vật):** Giữ nguyên vị trí góc phải dưới quen thuộc (không dịch chuyển lung tung tránh che phần khác); trên mobile chỉ làm nút/linh vật tinh gọn vừa vặn để tránh đè chữ.
+    - **`Lash Artist Support` (Linh vật):** Giữ nguyên vị trí góc phải dưới quen thuộc trên desktop; trên mobile thu gọn thành nút tròn avatar linh vật nhỏ gọn (ẩn thanh chữ dài *"Lash Artist Support"*) để vừa giữ nhận diện dễ thương vừa không đè chữ/giá sản phẩm.
 
 ---
 
