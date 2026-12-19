@@ -133,6 +133,7 @@ export interface SapoUpsertSyncResult {
   slug?: string;
   updatedVariants?: number;
   createdVariants?: number;
+  stockBoundaryChanged?: boolean;
 }
 
 export interface SapoInventoryLevelInput {
@@ -446,8 +447,97 @@ export async function syncSapoProductUpsert(
   }
 
   const incomingVariants = Array.isArray(payload.variants) ? payload.variants : [];
-  const matchedUpdates: Array<{ variantId: string; stockQuantity: number }> = [];
+  const matchedUpdates: Array<{
+    variantId: string;
+    stockQuantity: number;
+    crossedZero: boolean;
+  }> = [];
 
+  // Batch lookup by indexed `sapo_variant_id` first (1 query instead of N full table scans!)
+  const incomingSapoIds = Array.from(
+    new Set(
+      incomingVariants
+        .map((v) => {
+          const raw = v.id ?? v.variant_id;
+          return raw !== null && raw !== undefined && String(raw).trim()
+            ? String(raw).trim()
+            : null;
+        })
+        .filter((x): x is string => Boolean(x)),
+    ),
+  );
+
+  const bySapoId = new Map<string, { id: string; stock_quantity: number }>();
+  for (let i = 0; i < incomingSapoIds.length; i += 60) {
+    const chunk = incomingSapoIds.slice(i, i + 60);
+    const placeholders = chunk.map(() => '?').join(',');
+    const res = await db
+      .prepare(
+        `SELECT id, sapo_variant_id, stock_quantity FROM product_variants WHERE sapo_variant_id IN (${placeholders})`,
+      )
+      .bind(...chunk)
+      .all<{ id: string; sapo_variant_id: string; stock_quantity: number }>();
+    for (const row of res.results ?? []) {
+      if (row.sapo_variant_id) {
+        bySapoId.set(row.sapo_variant_id, {
+          id: row.id,
+          stock_quantity: Number(row.stock_quantity ?? 0),
+        });
+      }
+    }
+  }
+
+  // Only look up unmatched SKUs using exact indexed `sapo_sku` / `sku` (NEVER `UPPER()` full scans!)
+  const unmatchedSkus = Array.from(
+    new Set(
+      incomingVariants
+        .filter((v) => {
+          const raw = v.id ?? v.variant_id;
+          const sid = raw !== null && raw !== undefined ? String(raw).trim() : '';
+          return !sid || !bySapoId.has(sid);
+        })
+        .map((v) => v.sku?.trim() || '')
+        .filter(Boolean),
+    ),
+  );
+
+  const bySku = new Map<string, { id: string; stock_quantity: number }>();
+  for (let i = 0; i < unmatchedSkus.length; i += 40) {
+    const chunk = unmatchedSkus.slice(i, i + 40);
+    const placeholders = chunk.map(() => '?').join(',');
+    const [resSapoSku, resSku] = await Promise.all([
+      db
+        .prepare(
+          `SELECT id, sapo_sku, stock_quantity FROM product_variants WHERE sapo_sku IN (${placeholders})`,
+        )
+        .bind(...chunk)
+        .all<{ id: string; sapo_sku: string; stock_quantity: number }>(),
+      db
+        .prepare(
+          `SELECT id, sku, stock_quantity FROM product_variants WHERE sku IN (${placeholders})`,
+        )
+        .bind(...chunk)
+        .all<{ id: string; sku: string; stock_quantity: number }>(),
+    ]);
+    for (const row of resSapoSku.results ?? []) {
+      if (row.sapo_sku) {
+        bySku.set(row.sapo_sku, {
+          id: row.id,
+          stock_quantity: Number(row.stock_quantity ?? 0),
+        });
+      }
+    }
+    for (const row of resSku.results ?? []) {
+      if (row.sku && !bySku.has(row.sku)) {
+        bySku.set(row.sku, {
+          id: row.id,
+          stock_quantity: Number(row.stock_quantity ?? 0),
+        });
+      }
+    }
+  }
+
+  let matchedCount = 0;
   for (const v of incomingVariants) {
     const rawSapoId = v.id ?? v.variant_id;
     const sapoVariantId =
@@ -456,45 +546,40 @@ export async function syncSapoProductUpsert(
         : null;
     const sapoSku = v.sku?.trim() || null;
 
-    let existing: { id: string } | null = null;
+    const existing =
+      (sapoVariantId ? bySapoId.get(sapoVariantId) : undefined) ??
+      (sapoSku ? bySku.get(sapoSku) : undefined);
 
-    if (sapoVariantId) {
-      existing = await db
-        .prepare('SELECT id FROM product_variants WHERE sapo_variant_id = ? LIMIT 1')
-        .bind(sapoVariantId)
-        .first<{ id: string }>();
-    }
-
-    if (!existing && sapoSku) {
-      existing = await db
-        .prepare(
-          'SELECT id FROM product_variants WHERE UPPER(sapo_sku) = UPPER(?) OR UPPER(sku) = UPPER(?) LIMIT 1',
-        )
-        .bind(sapoSku, sapoSku)
-        .first<{ id: string }>();
-    }
-
-    if (existing?.id) {
-      matchedUpdates.push({
-        variantId: existing.id,
-        stockQuantity: parseStockQuantity(v),
-      });
+    if (existing) {
+      matchedCount += 1;
+      const nextStock = parseStockQuantity(v);
+      // Skip no-op writes when stock did not change!
+      if (existing.stock_quantity !== nextStock) {
+        matchedUpdates.push({
+          variantId: existing.id,
+          stockQuantity: nextStock,
+          crossedZero: (existing.stock_quantity <= 0) !== (nextStock <= 0),
+        });
+      }
     }
   }
 
-  // Existing product/variants: STRICTLY update ONLY stock_quantity
-  if (matchedUpdates.length > 0) {
-    const statements = matchedUpdates.map((item) =>
-      db
-        .prepare('UPDATE product_variants SET stock_quantity = ? WHERE id = ?')
-        .bind(item.stockQuantity, item.variantId),
-    );
-    await runBatches(db, statements);
+  // Existing product/variants: STRICTLY update ONLY variants whose stock actually changed
+  if (matchedCount > 0) {
+    if (matchedUpdates.length > 0) {
+      const statements = matchedUpdates.map((item) =>
+        db
+          .prepare('UPDATE product_variants SET stock_quantity = ? WHERE id = ?')
+          .bind(item.stockQuantity, item.variantId),
+      );
+      await runBatches(db, statements);
+    }
 
     return {
       ok: true,
       action: 'inventory_updated',
       updatedVariants: matchedUpdates.length,
+      stockBoundaryChanged: matchedUpdates.some((u) => u.crossedZero),
     };
   }
 
@@ -679,7 +764,12 @@ export async function syncSapoProductUpsert(
  */
 export async function syncSapoInventoryLevel(
   input: SapoInventoryLevelInput,
-): Promise<{ ok: boolean; skipped?: boolean; updated: number }> {
+): Promise<{
+  ok: boolean;
+  skipped?: boolean;
+  updated: number;
+  stockBoundaryChanged?: boolean;
+}> {
   const env = await getWorkerEnv();
   const db = env.DB;
 
@@ -696,26 +786,43 @@ export async function syncSapoInventoryLevel(
       : null;
   const sapoSku = input.sapoSku?.trim() || null;
 
+  let existing: { id: string; stock_quantity: number } | null = null;
   if (sapoVariantId) {
-    const res = await db
-      .prepare('UPDATE product_variants SET stock_quantity = ? WHERE sapo_variant_id = ?')
-      .bind(stock, sapoVariantId)
-      .run();
-    const changes = res.meta?.changes ?? 0;
-    if (changes > 0) {
-      return { ok: true, updated: changes };
-    }
+    existing = await db
+      .prepare('SELECT id, stock_quantity FROM product_variants WHERE sapo_variant_id = ? LIMIT 1')
+      .bind(sapoVariantId)
+      .first<{ id: string; stock_quantity: number }>();
+  }
+  if (!existing && sapoSku) {
+    existing = await db
+      .prepare('SELECT id, stock_quantity FROM product_variants WHERE sapo_sku = ? LIMIT 1')
+      .bind(sapoSku)
+      .first<{ id: string; stock_quantity: number }>();
+  }
+  if (!existing && sapoSku) {
+    existing = await db
+      .prepare('SELECT id, stock_quantity FROM product_variants WHERE sku = ? LIMIT 1')
+      .bind(sapoSku)
+      .first<{ id: string; stock_quantity: number }>();
   }
 
-  if (sapoSku) {
-    const res = await db
-      .prepare(
-        'UPDATE product_variants SET stock_quantity = ? WHERE UPPER(sapo_sku) = UPPER(?) OR UPPER(sku) = UPPER(?)',
-      )
-      .bind(stock, sapoSku, sapoSku)
-      .run();
-    return { ok: true, updated: res.meta?.changes ?? 0 };
+  if (!existing) {
+    return { ok: true, updated: 0 };
   }
 
-  return { ok: true, updated: 0 };
+  const prevStock = Number(existing.stock_quantity ?? 0);
+  if (prevStock === stock) {
+    return { ok: true, updated: 0 };
+  }
+
+  await db
+    .prepare('UPDATE product_variants SET stock_quantity = ? WHERE id = ?')
+    .bind(stock, existing.id)
+    .run();
+
+  return {
+    ok: true,
+    updated: 1,
+    stockBoundaryChanged: (prevStock <= 0) !== (stock <= 0),
+  };
 }

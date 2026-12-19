@@ -68,6 +68,49 @@ for (const fp of featuredProducts) {
 }
 const carouselProducts = balancedCarousel.length > 0 ? balancedCarousel : featuredProducts;
 
+/**
+ * Slims product payloads for homepage grid/carousel cards so Astro does not
+ * serialize ~2,000 full SKU variants into the homepage HTML (cuts HTML from ~1.2MB -> ~150KB!).
+ * Full variants load on-demand when opening Quick View or visiting the PDP.
+ */
+function slimProductForCard<T extends (typeof carouselProducts)[number]>(p: T): T {
+  const active = p.variants.filter((v) => v.isActive);
+  if (active.length <= 2) {
+    return {
+      ...p,
+      description: '',
+      specs: {},
+      images: p.images.slice(0, 2),
+      variants: active,
+    };
+  }
+  let minV = active[0];
+  let maxV = active[0];
+  let inStockV = active.find((v) => v.stockQuantity > 0);
+  for (const v of active) {
+    if (v.priceUsdCents < minV.priceUsdCents) minV = v;
+    if (v.priceUsdCents > maxV.priceUsdCents) maxV = v;
+  }
+  const kept = new Map<string, (typeof active)[number]>();
+  kept.set(minV.id, minV);
+  kept.set(maxV.id, maxV);
+  if (inStockV) kept.set(inStockV.id, inStockV);
+  // Ensure multi-variant products keep at least 2 variants so card shows "Quick View" instead of single-SKU button
+  if (kept.size < 2) {
+    const second = active.find((v) => !kept.has(v.id));
+    if (second) kept.set(second.id, second);
+  }
+  return {
+    ...p,
+    description: '',
+    specs: {},
+    images: p.images.slice(0, 2),
+    variants: Array.from(kept.values()),
+  };
+}
+
+const slimCarouselProducts = carouselProducts.map(slimProductForCard);
+
 const categoryShowcaseTabs: CategoryShowcaseTab[] = [
   {
     id: 'lash-trays',
@@ -77,7 +120,7 @@ const categoryShowcaseTabs: CategoryShowcaseTab[] = [
       '16-row foil-backed Classic, Douyin staggered wispy, YY, and 0.03–0.07mm Volume trays crafted from true-to-curl Korean PBT.',
     href: '/collections/classic',
     ctaLabel: 'Shop All Lash Trays',
-    products: trayMix.slice(0, 8),
+    products: trayMix.slice(0, 8).map(slimProductForCard),
   },
   {
     id: 'tweezers',
@@ -87,7 +130,7 @@ const categoryShowcaseTabs: CategoryShowcaseTab[] = [
       'Individually pinch-tested nano-grip volume fan pickup tweezers and slim dolphin isolation tweezers built for zero wrist fatigue.',
     href: '/collections/tweezers',
     ctaLabel: 'Shop All Tweezers',
-    products: (categoryMap['tweezers'] ?? []).slice(0, 8),
+    products: (categoryMap['tweezers'] ?? []).slice(0, 8).map(slimProductForCard),
   },
   {
     id: 'accessories',
@@ -97,7 +140,7 @@ const categoryShowcaseTabs: CategoryShowcaseTab[] = [
       'Everyday salon consumables lash artists restock every month — lint-free hydrogel pads, Japanese gentle tape, mirrors, and lash lift shields.',
     href: '/collections/accessories',
     ctaLabel: 'Shop All Studio Essentials',
-    products: (categoryMap['accessories'] ?? []).slice(0, 8),
+    products: (categoryMap['accessories'] ?? []).slice(0, 8).map(slimProductForCard),
   },
   {
     id: 'premade-fans',
@@ -107,7 +150,7 @@ const categoryShowcaseTabs: CategoryShowcaseTab[] = [
       '500 to 1,000 ultra-matte featherlight premade fans per box with razor-thin stems for fast full-set speed and 6+ week retention.',
     href: '/collections/premade-volume-fans',
     ctaLabel: 'Shop All Premade Fans',
-    products: (categoryMap['premade-volume-fans'] ?? []).slice(0, 8),
+    products: (categoryMap['premade-volume-fans'] ?? []).slice(0, 8).map(slimProductForCard),
   },
 ];
 
@@ -234,19 +277,19 @@ const POPULAR_COLLECTIONS = [
   <!-- SECTION 3: Hero Banner Slider (No left/right arrows — smooth dots & swipe like reference) -->
   <HeroSlider client:load slides={settings.heroSlides} />
 
-  <!-- SECTION 4: Top Selling Lash Supplies (Balanced Mix: Premade Fans + Lash Trays + Tweezers + Tools) -->
-  <div class="reveal-section">
+  <!-- SECTION 4: Top Selling Lash Supplies (Instant paint, no reveal opacity delay) -->
+  <div>
     <FeaturedProductCarousel
       client:load
-      products={carouselProducts}
+      products={slimCarouselProducts}
       siblingCounts={siblingCounts}
     />
   </div>
 
   <!-- SECTION 4B: Shop Essential Studio Lines (Tabbed: Lash Trays · Tweezers · Daily Tools · Premade Fans) -->
-  <div class="reveal-section">
+  <div>
     <HomeCategoryShowcase
-      client:visible
+      client:idle
       tabs={categoryShowcaseTabs}
       siblingCounts={siblingCounts}
     />
@@ -254,7 +297,7 @@ const POPULAR_COLLECTIONS = [
 
   <!-- SECTION 5: High-Converting Quick-Buy Product Spotlight (Instant On-Page Variant Selector & Add-to-Cart) -->
   {inlineShowcaseProducts.length > 0 && (
-    <div class="reveal-section">
+    <div>
       <FeaturedProductInline
         client:load
         siblingProducts={inlineShowcaseProducts}

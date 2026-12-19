@@ -144,7 +144,9 @@ export const POST: APIRoute = async ({ request }) => {
           sapoProductId,
           sapoVariantIds,
         });
-        await invalidateCatalogCache(env.SESSION, ['products']);
+        if (result.deletedVariants > 0 || result.deletedProducts > 0 || result.draftedProducts > 0) {
+          await invalidateCatalogCache(env.SESSION, ['products']);
+        }
 
         return json({
           topic,
@@ -162,7 +164,11 @@ export const POST: APIRoute = async ({ request }) => {
         ) as SapoIncomingProduct;
 
         const result = await syncSapoProductUpsert(incoming);
-        await invalidateCatalogCache(env.SESSION, ['products']);
+        // Only bust 3-tier storefront catalog cache if a product crossed in-stock <-> out-of-stock
+        // (checkout always verifies live stock directly from D1, preventing cache thrashing from Shopee/TikTok ticks)
+        if (result.stockBoundaryChanged) {
+          await invalidateCatalogCache(env.SESSION, ['products']);
+        }
 
         return json({
           topic,
@@ -191,7 +197,9 @@ export const POST: APIRoute = async ({ request }) => {
           sapoSku,
           available,
         });
-        await invalidateCatalogCache(env.SESSION, ['products']);
+        if (result.stockBoundaryChanged) {
+          await invalidateCatalogCache(env.SESSION, ['products']);
+        }
 
         return json({
           topic,
