@@ -96,7 +96,7 @@ export default function SiteFooter() {
         <div className="mb-10 flex flex-col gap-3 border-b border-white/10 pb-8 sm:flex-row sm:items-center sm:justify-between">
           <a href="/" className="inline-flex w-fit items-center gap-3">
             <img
-              src="/brand/phami-lash-refined-blush-registered.svg"
+              src="/brand/phami-lash-refined-blush.svg"
               alt="Phami Lash"
               className="h-10 w-auto object-contain sm:h-11"
             />

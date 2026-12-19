@@ -44,7 +44,7 @@ export function buildOrganizationJsonLd(
     name: LEGAL_ENTITY.brandName,
     legalName: LEGAL_ENTITY.legalNameEn,
     url: `${base}/`,
-    logo: `${base}/brand/phami-lash-refined-burgundy-registered.png`,
+    logo: `${base}/brand/phami-lash-refined-burgundy.png`,
     email: LEGAL_ENTITY.supportEmail,
     telephone: LEGAL_ENTITY.hotlineInternational,
     taxID: LEGAL_ENTITY.taxId,

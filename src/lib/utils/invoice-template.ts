@@ -78,7 +78,7 @@ export function buildLuxuryPhamiLashInvoiceHtml(
   qrSvg = '',
 ): string {
   const origin = siteOrigin.replace(/\/+$/, '');
-  const logoSrc = `${origin}/brand/phami-lash-refined-blush-registered.svg`;
+  const logoSrc = `${origin}/brand/phami-lash-refined-blush.svg`;
   const addressLines = parseShippingAddressLines(order);
   const paymentBadge = formatPaymentStatus(order.paymentStatus);
   const carrierTracking = order.trackingNumber?.trim() || 'Pending Dispatch';

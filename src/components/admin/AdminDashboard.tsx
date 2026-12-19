@@ -1329,7 +1329,7 @@ export default function AdminDashboard() {
               {navCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
             </button>
             <img
-              src="/brand/phami-lash-refined-blush-registered.svg"
+              src="/brand/phami-lash-refined-blush.svg"
               alt="Phami Lash"
               className="h-7 w-auto shrink-0 object-contain"
             />
@@ -1390,7 +1390,7 @@ export default function AdminDashboard() {
             <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/15 bg-[var(--color-chrome-bg)] px-4 text-white">
               <div className="flex min-w-0 items-center gap-2.5">
                 <img
-                  src="/brand/phami-lash-refined-blush-registered.svg"
+                  src="/brand/phami-lash-refined-blush.svg"
                   alt="Phami Lash"
                   className="h-7 w-auto shrink-0 object-contain"
                 />

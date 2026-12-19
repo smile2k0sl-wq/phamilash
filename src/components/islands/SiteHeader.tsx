@@ -190,7 +190,7 @@ export default function SiteHeader({
                 className="group inline-flex items-center py-1"
               >
                 <img
-                  src="/brand/phami-lash-refined-blush-registered.svg"
+                  src="/brand/phami-lash-refined-blush.svg"
                   alt={brand.brandName}
                   className="h-9 w-auto object-contain transition duration-300 group-hover:scale-[1.03] group-hover:opacity-95 sm:h-11"
                 />
@@ -328,7 +328,7 @@ export default function SiteHeader({
             <div className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-chrome-bg)] px-5 py-3.5 text-white">
               <Dialog.Title className="flex items-center gap-2">
                 <img
-                  src="/brand/phami-lash-refined-blush-registered.svg"
+                  src="/brand/phami-lash-refined-blush.svg"
                   alt="Phami Lash"
                   className="h-7 w-auto object-contain"
                 />

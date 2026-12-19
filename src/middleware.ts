@@ -38,7 +38,7 @@ input{width:100%;height:44px;border:1px solid #d9d2ce;border-radius:8px;padding:
 button{width:100%;height:44px;margin-top:14px;border:0;border-radius:8px;background:#8f3855;color:#fff;font-size:15px;font-weight:600;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
 #err{min-height:20px;margin-top:12px;color:#b3261e;font-size:13px}
 </style></head><body>
-<form class="card" id="f"><div class="head"><img src="/brand/phami-lash-refined-blush-registered.svg" alt="Phami Lash"></div>
+<form class="card" id="f"><div class="head"><img src="/brand/phami-lash-refined-blush.svg" alt="Phami Lash"></div>
 <div class="body"><h1>Đăng nhập quản trị</h1><p>Nhập mật khẩu để truy cập khu vực quản lý.</p>
 <input id="p" type="password" placeholder="Mật khẩu quản trị" autocomplete="current-password" autofocus required>
 <button id="b" type="submit">Đăng nhập</button><div id="err" role="alert"></div></div></form>
